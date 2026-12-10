@@ -7,8 +7,8 @@ An open-source starter project for a human-reviewed pipeline that prepares short
 - [x] GitHub public repository created
 - [x] Kaggle GPU smoke test completed by the owner (2 × Tesla T4, 14.56 GB reported per GPU)
 - [x] Kaggle API token added to GitHub Actions secrets (reported by owner)
-- [ ] Kaggle API authentication workflow passed
-- [ ] Kaggle notebook automation tested
+- [x] Kaggle API authentication workflow passed (confirmed by owner)
+- [ ] GitHub Actions → Kaggle worker push/run smoke test passed
 - [ ] Video generation model selected and benchmarked
 - [ ] Google Sheets job queue and Telegram bot connected
 - [ ] First reviewed video published as a GitHub Release
