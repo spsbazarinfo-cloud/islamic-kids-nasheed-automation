@@ -38,9 +38,10 @@ jobs:
           notebook_id = os.environ["NOTEBOOK_ID"].strip()
           if notebook_id.count("/") != 1 or any(ch.isspace() for ch in notebook_id):
               raise SystemExit("notebook_id must look like username/notebook-slug")
+          owner, slug = notebook_id.split("/", 1)
           metadata = {
               "id": notebook_id,
-              "title": "Islamic Kids Nasheed Automation GPU Worker",
+              "title": slug,
               "code_file": "worker.py",
               "language": "python",
               "kernel_type": "script",
@@ -56,11 +57,10 @@ jobs:
       - name: Push worker to Kaggle
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
-          NOTEBOOK_ID: ${{ inputs.notebook_id }}
         run: |
           if [ -z "$KAGGLE_API_TOKEN" ]; then
             echo "KAGGLE_API_TOKEN secret is missing or empty."
             exit 1
           fi
           kaggle kernels push -p kaggle/worker
-          echo "Kaggle accepted the worker upload. Execution must be verified from the Kaggle notebook or its output."
+          echo "Kaggle accepted the worker upload. Verify execution and outputs in Kaggle."
