@@ -1,0 +1,68 @@
+name: Push and run Kaggle GPU worker
+
+on:
+  workflow_dispatch:
+    inputs:
+      notebook_id:
+        description: "Kaggle notebook ID, e.g. username/notebook-slug"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  kaggle-worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Kaggle CLI
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --upgrade kaggle six
+
+      - name: Prepare Kaggle notebook metadata
+        env:
+          NOTEBOOK_ID: ${{ inputs.notebook_id }}
+        run: |
+          python - <<'PY'
+          import json, os
+          notebook_id = os.environ["NOTEBOOK_ID"].strip()
+          if notebook_id.count("/") != 1 or any(ch.isspace() for ch in notebook_id):
+              raise SystemExit("notebook_id must look like username/notebook-slug")
+          metadata = {
+              "id": notebook_id,
+              "title": "Islamic Kids Nasheed Automation GPU Worker",
+              "code_file": "worker.py",
+              "language": "python",
+              "kernel_type": "script",
+              "is_private": True,
+              "enable_gpu": True,
+              "enable_internet": True,
+              "keywords": ["video", "gpu", "automation"]
+          }
+          os.makedirs("kaggle/worker", exist_ok=True)
+          with open("kaggle/worker/kernel-metadata.json", "w", encoding="utf-8") as f:
+              json.dump(metadata, f, indent=2)
+          PY
+
+      - name: Push worker to Kaggle and start execution
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          NOTEBOOK_ID: ${{ inputs.notebook_id }}
+        run: |
+          if [ -z "$KAGGLE_API_TOKEN" ]; then
+            echo "KAGGLE_API_TOKEN secret is missing or empty."
+            exit 1
+          fi
+          kaggle kernels push -p kaggle/worker
+          echo "Worker code pushed. Checking current Kaggle kernel status..."
+          kaggle kernels status "$NOTEBOOK_ID"
