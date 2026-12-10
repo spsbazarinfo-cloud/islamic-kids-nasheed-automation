@@ -6,7 +6,8 @@ An open-source starter project for a human-reviewed pipeline that prepares short
 
 - [x] GitHub public repository created
 - [x] Kaggle GPU smoke test completed by the owner (2 × Tesla T4, 14.56 GB reported per GPU)
-- [ ] Kaggle API credentials added to GitHub Actions secrets
+- [x] Kaggle API token added to GitHub Actions secrets (reported by owner)
+- [ ] Kaggle API authentication workflow passed
 - [ ] Kaggle notebook automation tested
 - [ ] Video generation model selected and benchmarked
 - [ ] Google Sheets job queue and Telegram bot connected
@@ -31,3 +32,10 @@ An open-source starter project for a human-reviewed pipeline that prepares short
 ## Next steps
 
 See docs/KAGGLE_SETUP.md and docs/SECURITY.md. Do not add secrets to committed files.
+
+## Verify Kaggle connection
+
+1. Open the repository Actions tab.
+2. Select **Kaggle API authentication check**.
+3. Click **Run workflow** on the `main` branch.
+4. Open the run and confirm the **Verify Kaggle API authentication** step succeeds. The workflow uses the `KAGGLE_API_TOKEN` Actions secret and never prints it.
