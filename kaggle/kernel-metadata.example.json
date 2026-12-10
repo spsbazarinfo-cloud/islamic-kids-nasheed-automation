@@ -1,0 +1,11 @@
+{
+  "id": "YOUR_KAGGLE_USERNAME/YOUR_NOTEBOOK_SLUG",
+  "title": "Islamic Kids Nasheed Automation GPU Worker",
+  "code_file": "kaggle_gpu_smoke_test.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "keywords": ["video", "gpu", "automation"]
+}
