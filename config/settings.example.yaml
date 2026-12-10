@@ -1,0 +1,18 @@
+project:
+  name: islamic-kids-nasheed-automation
+  timezone: Asia/Dhaka
+  output_format: mp4
+  aspect_ratio: "9:16"
+
+workflow:
+  require_human_approval: true
+  create_one_release_per_video: true
+  delete_release_automatically: false
+
+kaggle:
+  notebook_slug: "spsbazar/notebook-slug"
+  accelerator: "gpu"
+
+publishing:
+  platforms: []
+  keep_release_until_verified_backup: true
