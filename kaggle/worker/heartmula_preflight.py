@@ -1,7 +1,8 @@
-"""Non-destructive HeartMuLa readiness check for the Kaggle GPU worker.
+"""Safe HeartMuLa runtime and storage preflight for Kaggle.
 
-This script does not install packages, download checkpoints, or generate audio.
-It records the facts needed to decide whether one isolated HeartMuLa run is safe.
+Creates only an isolated Python 3.10 virtual environment. It does NOT install
+PyTorch/heartlib, download model weights, or generate audio. The system Python
+and its existing CUDA-enabled PyTorch remain untouched.
 """
 import json
 import os
@@ -9,90 +10,156 @@ import platform
 import shutil
 import subprocess
 import sys
+import urllib.request
 from datetime import datetime, timezone
 
 OUT = "/kaggle/working"
+VENV = os.path.join(OUT, "heartmula-py310")
 os.makedirs(OUT, exist_ok=True)
 
+MODEL_REPOS = [
+    "HeartMuLa/HeartMuLa-oss-3B-happy-new-year",
+    "HeartMuLa/HeartCodec-oss-20260123",
+    "HeartMuLa/HeartMuLaGen",
+]
+
+def gib(n):
+    return round(n / (1024 ** 3), 2)
+
+def disk_report(path):
+    if not os.path.exists(path):
+        return None
+    u = shutil.disk_usage(path)
+    return {"total_gib": gib(u.total), "free_gib": gib(u.free)}
+
+def hf_repo_size(repo_id):
+    """Read public Hugging Face metadata only; never fetch model files."""
+    url = "https://huggingface.co/api/models/" + repo_id + "?blobs=true"
+    req = urllib.request.Request(url, headers={"User-Agent": "SPSBazar-HeartMuLa-preflight/1.0"})
+    with urllib.request.urlopen(req, timeout=25) as response:
+        data = json.loads(response.read().decode("utf-8"))
+    total = 0
+    files = 0
+    for item in data.get("siblings", []):
+        size = item.get("size")
+        if size is None:
+            size = (item.get("lfs") or {}).get("size")
+        if isinstance(size, int):
+            total += size
+            files += 1
+    return {"repo_id": repo_id, "known_files": files, "total_gib": gib(total), "total_bytes": total}
+
 report = {
-    "check": "heartmula_preflight",
+    "check": "heartmula_runtime_storage_preflight",
     "utc_time": datetime.now(timezone.utc).isoformat(),
-    "python": platform.python_version(),
-    "python_recommended": sys.version_info[:2] == (3, 10),
-    "pytorch": None,
-    "cuda_runtime": None,
+    "system_python": platform.python_version(),
+    "system_python_unchanged": True,
+    "system_torch": None,
     "cuda_available": False,
     "gpu_count": 0,
     "gpus": [],
     "ffmpeg_available": shutil.which("ffmpeg") is not None,
     "disk": {},
+    "isolated_python310": {"attempted": False, "created": False, "path": VENV},
+    "checkpoint_repositories": [],
+    "checkpoint_size_total_gib": None,
+    "download_allowed": False,
     "model_downloaded": False,
     "audio_generated": False,
     "notes": [
-        "No model weights were downloaded.",
-        "No packages were installed.",
-        "No audio was generated.",
-        "HeartMuLa upstream recommends Python 3.10.",
-        "Bengali lyric intelligibility and vocal-only compliance still require one human-reviewed acceptance sample."
+        "Only the small uv installer and isolated Python 3.10 runtime/venv may be created.",
+        "No PyTorch/heartlib packages or model weights are installed or downloaded.",
+        "System Python and system PyTorch are not replaced.",
+        "Checkpoint sizes are metadata estimates from public Hugging Face repository listings.",
+        "A later installation step must budget separately for Python 3.10 CUDA PyTorch and runtime dependencies."
     ],
 }
 
 try:
     import torch
-    report["pytorch"] = torch.__version__
-    report["cuda_runtime"] = torch.version.cuda
+    report["system_torch"] = torch.__version__
     report["cuda_available"] = torch.cuda.is_available()
     report["gpu_count"] = torch.cuda.device_count()
     if torch.cuda.is_available():
         for i in range(torch.cuda.device_count()):
-            props = torch.cuda.get_device_properties(i)
+            p = torch.cuda.get_device_properties(i)
             item = {
-                "index": i,
-                "name": props.name,
-                "compute_capability": f"{props.major}.{props.minor}",
-                "total_vram_gib": round(props.total_memory / (1024 ** 3), 2),
-                "fp16_matmul": False,
-                "bf16_supported": False,
-                "bf16_matmul": False,
-                "errors": [],
+                "index": i, "name": p.name, "total_vram_gib": gib(p.total_memory),
+                "fp16_matmul": False, "bf16_supported": False, "bf16_matmul": False,
+                "errors": []
             }
-            device = torch.device(f"cuda:{i}")
             try:
-                a = torch.randn((256, 256), device=device, dtype=torch.float16)
+                a = torch.randn((128, 128), device=f"cuda:{i}", dtype=torch.float16)
                 torch.matmul(a, a)
                 torch.cuda.synchronize(i)
                 item["fp16_matmul"] = True
-            except Exception as exc:
-                item["errors"].append("fp16: " + repr(exc))
+            except Exception as e:
+                item["errors"].append("fp16: " + repr(e))
             try:
                 item["bf16_supported"] = bool(torch.cuda.is_bf16_supported())
                 if item["bf16_supported"]:
-                    a = torch.randn((256, 256), device=device, dtype=torch.bfloat16)
+                    a = torch.randn((128, 128), device=f"cuda:{i}", dtype=torch.bfloat16)
                     torch.matmul(a, a)
                     torch.cuda.synchronize(i)
                     item["bf16_matmul"] = True
-            except Exception as exc:
-                item["errors"].append("bf16: " + repr(exc))
+            except Exception as e:
+                item["errors"].append("bf16: " + repr(e))
             report["gpus"].append(item)
-except Exception as exc:
-    report["torch_error"] = repr(exc)
-
-if report["ffmpeg_available"]:
-    p = subprocess.run(["ffmpeg", "-version"], capture_output=True, text=True)
-    report["ffmpeg_version"] = p.stdout.splitlines()[0] if p.stdout else "unknown"
+except Exception as e:
+    report["torch_error"] = repr(e)
 
 for path, key in [("/kaggle/working", "working"), ("/kaggle/temp", "temp")]:
-    if os.path.exists(path):
-        usage = shutil.disk_usage(path)
-        report["disk"][key] = {
-            "total_gib": round(usage.total / (1024 ** 3), 2),
-            "free_gib": round(usage.free / (1024 ** 3), 2),
-        }
+    value = disk_report(path)
+    if value:
+        report["disk"][key] = value
 
-report["status"] = "preflight_complete"
+if report["ffmpeg_available"]:
+    try:
+        p = subprocess.run(["ffmpeg", "-version"], capture_output=True, text=True, timeout=10)
+        report["ffmpeg_version"] = p.stdout.splitlines()[0] if p.stdout else "unknown"
+    except Exception as e:
+        report["ffmpeg_error"] = repr(e)
+
+# Checkpoint metadata audit; no weights are downloaded.
+for repo in MODEL_REPOS:
+    try:
+        report["checkpoint_repositories"].append(hf_repo_size(repo))
+    except Exception as e:
+        report["checkpoint_repositories"].append({"repo_id": repo, "error": repr(e)})
+
+known_sizes = [x["total_bytes"] for x in report["checkpoint_repositories"] if "total_bytes" in x]
+if len(known_sizes) == len(MODEL_REPOS):
+    total = sum(known_sizes)
+    report["checkpoint_size_total_gib"] = gib(total)
+    free = report["disk"].get("working", {}).get("free_gib", 0)
+    # Keep 35% headroom for download/cache, Python 3.10 CUDA stack and temp files.
+    report["download_allowed"] = free >= gib(total) * 1.35 + 4.0
+
+# Create Python 3.10 only when there is enough room for a small runtime.
+free_gib = report["disk"].get("working", {}).get("free_gib", 0)
+if free_gib >= 2.0:
+    report["isolated_python310"]["attempted"] = True
+    try:
+        subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "uv"], check=True, timeout=240)
+        uv = [sys.executable, "-m", "uv"]
+        subprocess.run(uv + ["python", "install", "3.10"], check=True, timeout=300)
+        subprocess.run(uv + ["venv", "--python", "3.10", VENV], check=True, timeout=120)
+        py = os.path.join(VENV, "bin", "python")
+        version = subprocess.run([py, "--version"], check=True, capture_output=True, text=True, timeout=20)
+        report["isolated_python310"]["created"] = "3.10." in version.stdout
+        report["isolated_python310"]["version"] = version.stdout.strip()
+    except Exception as e:
+        report["isolated_python310"]["error"] = repr(e)
+else:
+    report["isolated_python310"]["error"] = "Skipped: less than 2 GiB free disk."
+
+report["disk_after_setup"] = {
+    "working": disk_report("/kaggle/working"),
+    "temp": disk_report("/kaggle/temp"),
+}
+report["status"] = "runtime_audit_complete"
 report_path = os.path.join(OUT, "heartmula_preflight_report.json")
 with open(report_path, "w", encoding="utf-8") as f:
     json.dump(report, f, ensure_ascii=False, indent=2)
-
 print(json.dumps(report, ensure_ascii=False, indent=2))
-print("HEARTMULA_PREFLIGHT_COMPLETE")
+print("HEARTMULA_RUNTIME_AUDIT_COMPLETE")
