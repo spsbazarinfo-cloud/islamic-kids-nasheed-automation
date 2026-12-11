@@ -11,7 +11,7 @@ An evolving automation project for SPS BAZAR's original Islamic children's nashe
 - [x] Google Sheets Apps Script queue/intake scaffold added
 - [x] Reference-based character and visual style notes added from the two owner-supplied published videos
 - [x] Non-destructive Kaggle model preflight script added (FP16/BF16/VRAM/Python/FFmpeg checks; not yet run)
-- [x] Monetization compliance gates documented (self-hosted ACE-Step held pending weight-license clarification; official ACE Music API shortlisted for pilot)
+- [x] Monetization compliance gates documented (self-hosted ACE-Step held pending weight-license clarification; ACE Music website terms and separate API terms/model availability distinguished)
 - [ ] Production audio/nasheed generation model selected and licensed
 - [ ] Character identity workflow and image/video generation benchmarked on T4
 - [ ] End-to-end production worker connected to Google Sheets
@@ -36,4 +36,4 @@ An evolving automation project for SPS BAZAR's original Islamic children's nashe
 
 The Google Sheets integration currently submits and validates job requests in GitHub Actions. It does **not** yet generate lyrics, vocals/nasheed audio, images, animation or a finished MP4. The Kaggle worker is still a smoke test. Production model choice and end-to-end generation must be completed and tested before claiming full automation.
 
-See [Google Sheets setup](docs/GOOGLE_SHEETS_SETUP.md), [Kaggle setup](docs/KAGGLE_SETUP.md), and [Security](docs/SECURITY.md).
+See [Google Sheets setup](docs/GOOGLE_SHEETS_SETUP.md), [Kaggle setup](docs/KAGGLE_SETUP.md), [Security](docs/SECURITY.md), and [Monetization compliance](docs/MONETIZATION_COMPLIANCE.md).
