@@ -1,34 +1,37 @@
 # Production model evaluation — 2026-12-11
 
-This document records a compatibility-first evaluation. No model is installed or marked production-ready until a real Kaggle T4 test succeeds.
+This document records the current compatibility-first model decisions. A model is not marked production-ready until the exact checkpoint, runtime, output quality and commercial-use basis pass review.
 
-## Audio candidate: ACE-Step 1.5 (provisional test candidate only)
+## Primary audio model: HeartMuLa OSS 3B
+
+**Selected as the primary self-hosted nasheed model candidate.** It replaces ACE-Step as the planned default.
 
 Official sources:
-- Project: https://github.com/ACE-Music/ACE-Step-1.5
-- Installation guide: https://github.com/ACE-Music/ACE-Step-1.5/blob/main/docs/en/INSTALL.md
-- GPU compatibility: https://github.com/ACE-Music/ace-step-skills/blob/main/skills/acestep-docs/guides/GPU_COMPATIBILITY.md
-- License file: https://github.com/ACE-Music/ACE-Step-1.5/blob/main/LICENSE
-- License clarification issue: https://github.com/ACE-Music/ACE-Step-1.5/issues/1392
+- Implementation and inference instructions: https://github.com/HeartMuLa/heartlib
+- Base model card: https://huggingface.co/HeartMuLa/HeartMuLa-oss-3B
+- Recommended checkpoint: https://huggingface.co/HeartMuLa/HeartMuLa-oss-3B-happy-new-year
+- HeartCodec checkpoint: https://huggingface.co/HeartMuLa/HeartCodec-oss-20260123
 
-### Why it is worth testing
-- The official GPU guide puts 12–16 GB GPUs in Tier 5 and recommends a 2B DiT with a 1.7B LM (or smaller 0.6B LM) for this range.
-- The reported Kaggle Tesla T4 has about 14.56 GB VRAM, so it falls in that memory tier, but this is not proof that the model will run reliably on T4.
-- ACE-Step describes lyric-conditioned music generation and a Lyric2Vocal LoRA for pure-vocal samples. This makes it a candidate for testing original nasheed vocals, not a guaranteed vocal-only nasheed solution.
-- The project's install guide currently specifies Python 3.11–3.12. The existing Kaggle kernel is Python 3.13.16, so the worker must create/use an isolated Python 3.11 or 3.12 environment rather than install into the system environment.
-- ACE-Step says less-common languages may underperform in the older README; Bengali pronunciation and lyric alignment must be tested with native Bengali lyrics before selection.
+Why selected:
+- Generates full songs with vocals from supplied lyrics and style tags.
+- The upstream project describes broad multilingual support.
+- The upstream project recommends the OSS 3B happy-new-year checkpoint for lyrics controllability and music quality.
+- The implementation and released HeartMuLa / HeartCodec weights are Apache 2.0 according to the upstream repository and model cards.
+- Self-hosted inference avoids per-song API charges after the checkpoints are downloaded.
 
-### Important license caution
-The repository code license file is MIT. A recent open issue asks the maintainers to clarify whether the released model weights are covered by that license and whether local generated music can be used commercially. Until the model-weight and output-use terms are confirmed from the official model card/maintainer, do not use ACE-Step outputs in monetized or commercial SPS BAZAR publishing. Code license alone is not sufficient evidence of model-weight/output rights.
+Important limitations:
+- The base Hugging Face model card's explicit language metadata lists Chinese, English, Japanese, Korean and Spanish; it does not explicitly list Bengali. The upstream README says almost any language, but Bengali pronunciation and lyric fidelity remain unverified.
+- The CLI exposes lyric and style tags, not a documented hard vocal-stem-only guarantee. A cappella / vocal-only / no-instruments tags are a request only. Human listening must reject unwanted instruments.
+- The upstream project recommends Python 3.10. The existing Kaggle kernel previously reported Python 3.13.16, so do not install into the existing system environment.
+- The upstream README defaults HeartMuLa to BF16. Tesla T4 must not be assumed to support BF16; verify FP16 and use only a dtype supported by the actual inference implementation.
+- Two T4 devices do not pool VRAM. Upstream documents splitting the song model and codec across `cuda:0` and `cuda:1`.
+- Checkpoint downloads are large and separate. Verify disk space before downloading.
 
-### T4 test gate
-A future isolated test should:
-1. Create Python 3.11/3.12 environment in the Kaggle session.
-2. Detect each GPU's model, compute capability, and free VRAM; run one GPU at a time (VRAM is not pooled).
-3. Install the smallest compatible ACE-Step 1.5 configuration only after checking dependency compatibility.
-4. Generate a short original Bengali lyric sample with a vocal-only / lyric2vocal configuration if supported by the selected release.
-5. Record peak VRAM, generation time, errors, audio duration, lyric intelligibility, Bengali pronunciation, vocal-only compliance, and license/model revision.
-6. Keep the model provisional unless audio is reviewed and licensing is cleared.
+### Rights decision
+The upstream repository states that the HeartMuLa family code and released HeartMuLa, HeartCodec and HeartTranscriptor weights were updated to Apache 2.0 on 2026-01-20. Use only these specifically licensed components. MuLaCover is a separate non-commercial model and is excluded from monetized production. Preserve exact checkpoint revision, license URL, download date and hashes in provenance records. Apache 2.0 does not guarantee copyright protection or YouTube monetization approval.
+
+### Single controlled acceptance gate
+See [HeartMuLa integration](HEARTMULA_INTEGRATION.md). Run the non-destructive preflight first, then at most one short original Bengali acceptance sample after the isolated runtime and disk/GPU requirements pass. Do not run repeated blind generations.
 
 ## Visual candidate: ComfyUI + SD 1.5 + IP-Adapter FaceID Plus v2
 
@@ -47,10 +50,8 @@ The official ComfyUI IPAdapter documentation lists SD 1.5 FaceID Plus v2 weights
 
 ## Current verified status
 - Kaggle GitHub-triggered GPU/FFmpeg smoke test: owner-confirmed successful.
-- Production audio generation: not yet installed or tested.
+- HeartMuLa selected as primary audio model candidate; no production audio generation has yet been run.
+- Dedicated non-destructive HeartMuLa preflight script and workflow added; preflight not yet run.
 - Production image/character consistency: not yet installed or tested.
 - Final 30–60 second MP4 generation: not yet implemented.
 - Google Sheets integration: job intake only; it must not mark a request completed until media generation and review succeed.
-
-## Decision
-Proceed with an isolated, non-publishing T4 compatibility test only after resolving the ACE-Step model-weight/output licensing question. Keep the current smoke-test worker intact until a replacement worker passes end-to-end validation.
