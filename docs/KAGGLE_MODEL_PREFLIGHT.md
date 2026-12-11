@@ -1,31 +1,34 @@
 # Kaggle model preflight
 
-The project now has a dedicated HeartMuLa preflight. Keep it separate from `worker.py`, so the known-good GPU/FFmpeg smoke test remains unchanged.
+The dedicated HeartMuLa preflight now performs a **safe runtime and storage audit**.
 
-## Recommended run
-Use the **HeartMuLa Kaggle preflight** GitHub Actions workflow and the existing private notebook ID. It pushes `heartmula_preflight.py` and writes:
+## What the current workflow does
 
-- `/kaggle/working/heartmula_preflight_report.json`
+Run the **HeartMuLa Kaggle preflight** GitHub Actions workflow against the existing private notebook:
 
-The workflow push replaces the notebook's current script code for that run. Save any notebook-only code elsewhere before dispatching.
+- /kaggle/working/heartmula_preflight_report.json
 
-## What it checks
-- Whether the current Python runtime is the upstream-recommended Python 3.10.
-- PyTorch and CUDA runtime.
-- Every visible GPU's name, compute capability and VRAM.
-- Actual FP16 matrix multiplication.
-- BF16 support and actual BF16 matrix multiplication when advertised.
-- FFmpeg availability and free disk space.
+It checks:
+- System Python, PyTorch, CUDA and each GPU's VRAM.
+- Actual FP16/BF16 matrix multiplication.
+- FFmpeg availability.
+- Free space on Kaggle working/temp disks.
+- Public Hugging Face metadata sizes for the selected HeartMuLa song, HeartCodec and shared config repositories. It reads metadata only; it does not download model weights.
+- Installs the small uv environment manager and creates an isolated Python 3.10 virtual environment at /kaggle/working/heartmula-py310, without replacing system Python or system PyTorch.
 
-## What it does not do
-It does not install packages, download model weights, create audio, create images, or render a video. A pass only establishes runtime facts; it does not prove that HeartMuLa fits or that Bengali vocals will be intelligible.
+## Safety boundaries
 
-## HeartMuLa decision gates
-1. The upstream heartlib project recommends Python 3.10; do not install it into the existing Python 3.13 system environment.
-2. Confirm an isolated Python 3.10 + CUDA-enabled PyTorch environment can be created safely.
-3. Do not assume BF16 on Tesla T4. Verify supported dtype in the actual inference path.
-4. The two T4 GPUs have separate VRAM; the upstream CLI can place HeartMuLa and HeartCodec on separate devices.
-5. Check free disk before downloading the separate large checkpoints.
-6. Only after these checks pass, run one short original Bengali acceptance sample and human-review pronunciation and unwanted instruments.
+This audit does **not** install PyTorch, heartlib or model dependencies in the new environment. It does not download checkpoints, generate audio, create images or render video. The existing Python 3.13 + CUDA PyTorch remains untouched.
 
-See [HeartMuLa integration](HEARTMULA_INTEGRATION.md) for the pinned checkpoint plan and acceptance procedure.
+The report calculates whether checkpoint downloads appear to fit, with extra disk headroom. This is only a preliminary storage gate: the later Python 3.10 CUDA PyTorch installation and other dependencies also need space. Do not download weights unless the report explicitly permits it and the final dependency/storage budget is confirmed.
+
+## Next decision gates
+
+1. Confirm isolated_python310.created = true.
+2. Confirm both T4 devices pass FP16 and inspect their VRAM.
+3. Confirm Hugging Face metadata was retrieved for all three repositories.
+4. Check checkpoint_size_total_gib, download_allowed and disk_after_setup.
+5. Only after a safe disk budget is established, prepare a separate, pinned Python 3.10 CUDA/HeartMuLa installation step.
+6. Generate one short original Bengali acceptance sample and human-review lyric intelligibility and unwanted instruments.
+
+See HEARTMULA_INTEGRATION.md for model selection, licensing and acceptance criteria.
