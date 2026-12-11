@@ -50,7 +50,7 @@ jobs:
           _, slug = notebook_id.split("/", 1)
           metadata = {
               "id": notebook_id,
-              "title": slug + " HeartMuLa preflight",
+              "title": slug,
               "code_file": "heartmula_preflight.py",
               "language": "python",
               "kernel_type": "script",
@@ -66,7 +66,7 @@ jobs:
       - name: Push non-destructive preflight to Kaggle
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
-          KERNEL_ID: spsbazar/islamic-kids-nasheed-automation-gpu-worker
+          KERNEL_ID: ${{ inputs.notebook_id || 'spsbazar/islamic-kids-nasheed-automation-gpu-worker' }}
         run: |
           if [ -z "$KAGGLE_API_TOKEN" ]; then
             echo "KAGGLE_API_TOKEN secret is missing or empty."
