@@ -10,6 +10,7 @@ An evolving automation project for SPS BAZAR's original Islamic children's nashe
 - [x] GitHub-triggered Kaggle GPU + FFmpeg smoke test produced a playable MP4 (owner-confirmed)
 - [x] Google Sheets Apps Script queue/intake scaffold added
 - [x] Reference-based character and visual style notes added from the two owner-supplied published videos
+- [x] Non-destructive Kaggle model preflight script added (FP16/BF16/VRAM/Python/FFmpeg checks; not yet run)
 - [ ] Production audio/nasheed generation model selected and licensed
 - [ ] Character identity workflow and image/video generation benchmarked on T4
 - [ ] End-to-end production worker connected to Google Sheets
