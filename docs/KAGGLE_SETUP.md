@@ -29,15 +29,16 @@ Kaggle sessions are on-demand and subject to current account quotas and GPU avai
 
 ## GitHub Actions → Kaggle worker smoke test
 
-The repository now includes:
+The repository includes:
 - `kaggle/worker/worker.py`: a minimal GPU + FFmpeg + MP4 smoke test.
-- `.github/workflows/kaggle-worker.yml`: manually pushes this worker to the Kaggle notebook ID supplied at run time, then asks Kaggle for the kernel status.
+- `.github/workflows/kaggle-worker.yml`: manually pushes this worker to the Kaggle notebook ID supplied at run time.
+- `.github/workflows/sheet-job-intake.yml`: receives and validates Google Sheets job requests. It does not yet launch the production generator.
 
 Before running it:
 1. Save the Kaggle notebook in your account and copy its notebook URL.
 2. Extract its ID in the form `username/notebook-slug`.
 3. In GitHub Actions, select **Push and run Kaggle GPU worker**, choose **Run workflow**, and enter that ID.
 4. The push replaces the notebook's current code with the repository worker script. Save or copy any notebook-only code you need before running.
-5. Check the Kaggle status shown in the Actions log. The worker is a smoke test only; it is not the final AI video model.
+5. Verify the execution and output in Kaggle. The worker is a smoke test only; it is not the final AI video model.
 
 The notebook should be private. Keep reference media and secrets out of this public repository.
