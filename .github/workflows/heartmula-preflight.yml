@@ -1,11 +1,17 @@
 name: HeartMuLa Kaggle preflight
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/heartmula-preflight.yml"
+      - "kaggle/worker/heartmula_preflight.py"
   workflow_dispatch:
     inputs:
       notebook_id:
-        description: "Existing Kaggle notebook ID, e.g. spsbazar/islamic-kids-nasheed-automation-gpu-worker"
-        required: true
+        description: "Existing Kaggle notebook ID"
+        required: false
+        default: "spsbazar/islamic-kids-nasheed-automation-gpu-worker"
         type: string
 
 permissions:
@@ -14,7 +20,7 @@ permissions:
 jobs:
   heartmula-preflight:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -31,11 +37,14 @@ jobs:
 
       - name: Prepare Kaggle notebook metadata
         env:
-          NOTEBOOK_ID: ${{ inputs.notebook_id }}
+          INPUT_NOTEBOOK_ID: ${{ inputs.notebook_id }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           python - <<'PY'
           import json, os
-          notebook_id = os.environ["NOTEBOOK_ID"].strip()
+          notebook_id = (os.environ.get("INPUT_NOTEBOOK_ID") or "").strip()
+          if not notebook_id:
+              notebook_id = "spsbazar/islamic-kids-nasheed-automation-gpu-worker"
           if notebook_id.count("/") != 1 or any(ch.isspace() for ch in notebook_id):
               raise SystemExit("notebook_id must look like username/notebook-slug")
           _, slug = notebook_id.split("/", 1)
@@ -51,6 +60,7 @@ jobs:
           }
           with open("kaggle/worker/kernel-metadata.json", "w", encoding="utf-8") as f:
               json.dump(metadata, f, indent=2)
+          print("Prepared Kaggle preflight for", notebook_id)
           PY
 
       - name: Push non-destructive preflight to Kaggle
@@ -62,4 +72,4 @@ jobs:
             exit 1
           fi
           kaggle kernels push -p kaggle/worker
-          echo "Kaggle accepted the HeartMuLa preflight upload. Inspect the Kaggle run output/report."
+          echo "Kaggle accepted the HeartMuLa preflight upload."
