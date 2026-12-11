@@ -1,0 +1,46 @@
+name: Receive Google Sheets video job
+
+on:
+  repository_dispatch:
+    types: [sheet_job_requested]
+
+permissions:
+  contents: read
+
+jobs:
+  validate-request:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Validate incoming job request
+        env:
+          PAYLOAD: ${{ toJson(github.event.client_payload) }}
+        run: |
+          python - <<'PY'
+          import json, os
+          p = json.loads(os.environ["PAYLOAD"])
+          required = ["job_id", "topic", "duration_seconds", "language"]
+          missing = [k for k in required if not p.get(k)]
+          if missing:
+              raise SystemExit("Missing fields: " + ", ".join(missing))
+          duration = int(p["duration_seconds"])
+          if duration not in (30, 45, 60):
+              raise SystemExit("duration_seconds must be 30, 45, or 60")
+          print(json.dumps(p, ensure_ascii=False, indent=2))
+          PY
+      - name: Record intake status
+        run: |
+          echo "Google Sheets request received and validated."
+          echo "This intake workflow does not generate media yet. The AI audio/video production worker is being built and will be connected after model and licensing validation."
+      - name: Save request payload
+        env:
+          PAYLOAD: ${{ toJson(github.event.client_payload) }}
+        run: |
+          mkdir -p job-intake
+          printf '%s' "$PAYLOAD" > job-intake/request.json
+      - name: Upload request artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sheet-job-${{ github.event.client_payload.job_id }}
+          path: job-intake/request.json
+          retention-days: 14
