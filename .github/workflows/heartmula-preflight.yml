@@ -20,7 +20,7 @@ permissions:
 jobs:
   heartmula-preflight:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -81,7 +81,7 @@ jobs:
           KERNEL_ID: spsbazar/islamic-kids-nasheed-automation-gpu-worker
         run: |
           mkdir -p /tmp/heartmula-output
-          for attempt in $(seq 1 36); do
+          for attempt in $(seq 1 90); do
             STATUS="$(kaggle kernels status "$KERNEL_ID" 2>&1 || true)"
             echo "$STATUS"
             case "$STATUS" in
@@ -97,7 +97,7 @@ jobs:
             esac
             sleep 20
           done
-          echo "Timed out waiting for Kaggle kernel. Check the Kaggle notebook page."
+          echo "Timed out after 30 minutes. Kaggle may still be QUEUED; inspect the notebook Output/Logs before retrying."
           exit 1
 
       - name: Upload HeartMuLa preflight report
