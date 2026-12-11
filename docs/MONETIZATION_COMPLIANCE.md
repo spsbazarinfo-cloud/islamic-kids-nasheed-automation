@@ -11,19 +11,21 @@ The Hugging Face model card currently labels ACE-Step 1.5 as MIT and says genera
 
 **Decision:** do not use self-hosted ACE-Step weights in the monetized production path until a definitive license file or written maintainer clarification resolves the weight/output scope. The model card's commercial-use statement is encouraging, but the unresolved weight-license questions make it a weaker compliance basis for this project.
 
-### ACE Music official API: preferred candidate for a controlled pilot, subject to account/API checks
-The official ACE Music API Terms state that API outputs generated using paid, trial or promotional API credits may be used commercially, subject to those API Terms and third-party rights. The API Terms also say the user retains input rights and owns output to the extent permitted by law. This is a clearer contractual route than self-hosting the weights.
+### ACE Music website ACE-Step v1.5: commercially permitted under published website terms, but automation/privacy caveats
+The ACE Music website Terms effective 2026-11-01, Section 4.2, expressly permit commercial use of outputs made with ACE-Step v1.5 (including XL) without an additional license fee or paid subscription; attribution is appreciated but not required. The same terms do not guarantee exclusivity or copyright protection. Section 5 also grants the service a broad license to process and, for content newly submitted/generated after the stated effective date and required consent, use content to train/evaluate/improve models. This is a hosted website workflow, not proof that self-hosted weights are cleared.
 
-Before production:
-1. Confirm API access, current price/credit requirements and available generation model/version.
-2. Store the API key only as a GitHub Actions secret (never in Sheets, repository files, logs, or prompts).
-3. Keep original lyrics written for this project; do not submit copied lyrics, protected melodies, reference recordings, or artist voice prompts.
-4. Save the API Terms version/date, task ID, model/version, generation date, credit type and output file hash with each job.
-5. Review every generated Bengali lyric/vocal manually for pronunciation, intelligibility, unwanted words and similarity before release.
-6. Re-check the API Terms before large-scale use; terms and service availability can change.
+**Decision:** this is a plausible manual pilot route for an original Bengali nasheed, but it is not yet the unattended production integration. Confirm the actual selected model is ACE-Step v1.5 (not another model), preserve a copy/PDF of the terms applicable on the generation date, download the result immediately, and keep original lyrics and prompts. Do not upload private reference videos or personal voice recordings.
 
-Official terms: https://acemusic.ai/api-terms/
-API FAQ: https://acemusic.ai/api-docs/faq/
+Official website terms: https://acemusic.ai/terms/
+
+### ACE Music API: commercial output terms are clear, but it does not currently offer ACE-Step
+The API Terms effective 2026-11-26 expressly allow commercial use of API outputs generated with paid, trial, bonus or promotional API credits, subject to third-party rights. They state that ACE Music does not use API inputs/outputs to train or fine-tune its models, and require secure API-key handling. However, the API FAQ explicitly says ACE-Step is available on the website but **not offered through the API**. The API currently lists ACE Music v1 and v1.1 Preview. These are a separate model family and must pass a Bengali sung-lyrics quality test before selection.
+
+**Decision:** keep this API as a possible automation route only after testing its actual supported singing model, Bengali pronunciation, vocal-only/nasheed suitability, cost and terms. Do not label it as ACE-Step or assume identical model quality.
+
+Official API terms: https://acemusic.ai/api-terms/
+API FAQ/model availability: https://acemusic.ai/api-docs/faq/
+API models: https://acemusic.ai/api-docs/models/
 
 ### Stability Audio 3.0: not a singing-nasheed replacement
 Stability's Community License permits qualifying commercial use of listed Core Models below the USD $1M annual revenue threshold, with registration and other conditions. But Stability's own current documentation says Stable Audio 3.0 does not generate lyrics or intelligible singing. It may be useful later for instrumental ambience only if the owner explicitly approves an accompaniment policy; it cannot supply the required sung nasheed.
