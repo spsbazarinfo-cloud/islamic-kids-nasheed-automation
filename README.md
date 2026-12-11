@@ -11,6 +11,7 @@ An evolving automation project for SPS BAZAR's original Islamic children's nashe
 - [x] Google Sheets Apps Script queue/intake scaffold added
 - [x] Reference-based character and visual style notes added from the two owner-supplied published videos
 - [x] Non-destructive Kaggle model preflight script added (FP16/BF16/VRAM/Python/FFmpeg checks; not yet run)
+- [x] Monetization compliance gates documented (self-hosted ACE-Step held pending weight-license clarification; official ACE Music API shortlisted for pilot)
 - [ ] Production audio/nasheed generation model selected and licensed
 - [ ] Character identity workflow and image/video generation benchmarked on T4
 - [ ] End-to-end production worker connected to Google Sheets
