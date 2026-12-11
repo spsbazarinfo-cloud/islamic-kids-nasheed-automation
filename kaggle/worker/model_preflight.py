@@ -1,11 +1,10 @@
 """Non-destructive T4/model compatibility preflight for Kaggle.
 
-This script does NOT download model weights or generate audio/video.
-It records the exact runtime constraints before a model install is attempted.
+This general environment check does NOT download model weights or generate audio/video.
+For HeartMuLa-specific readiness and disk checks, use heartmula_preflight.py.
 """
 import json
 import os
-import platform
 import shutil
 import subprocess
 import sys
@@ -19,7 +18,7 @@ os.makedirs(OUT, exist_ok=True)
 report = {
     "check": "model_preflight",
     "utc_time": datetime.now(timezone.utc).isoformat(),
-    "python": platform.python_version(),
+    "python": sys.version,
     "pytorch": torch.__version__,
     "cuda_runtime": torch.version.cuda,
     "cuda_available": torch.cuda.is_available(),
@@ -29,7 +28,7 @@ report = {
     "notes": [
         "No model weights were downloaded.",
         "No audio/video was generated.",
-        "A successful preflight is not proof that ACE-Step or an image model will fit."
+        "A successful preflight is not proof that HeartMuLa or an image model will fit."
     ],
 }
 
@@ -69,7 +68,7 @@ if torch.cuda.is_available():
             item["errors"].append("bf16: " + repr(exc))
         report["gpus"].append(item)
 
-report["python_311_or_312"] = sys.version_info[:2] in ((3, 11), (3, 12))
+report["python_310_recommended_for_heartmula"] = sys.version_info[:2] == (3, 10)
 report["status"] = "preflight_complete"
 path = os.path.join(OUT, "model_preflight_report.json")
 with open(path, "w", encoding="utf-8") as f:
