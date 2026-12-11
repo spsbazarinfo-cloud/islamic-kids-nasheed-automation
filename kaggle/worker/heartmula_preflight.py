@@ -14,7 +14,7 @@ import urllib.request
 from datetime import datetime, timezone
 
 OUT = "/kaggle/working"
-VENV = os.path.join(OUT, "heartmula-py310")
+VENV = "/tmp/heartmula-py310"  # Keep the venv out of Kaggle notebook output artifacts.
 os.makedirs(OUT, exist_ok=True)
 
 MODEL_REPOS = [
@@ -30,7 +30,7 @@ def disk_report(path):
     if not os.path.exists(path):
         return None
     u = shutil.disk_usage(path)
-    return {"total_gib": gib(u.total), "free_gib": gib(u.free)}
+    return {"total_gib": gib(u.total), "free_gib": gib(u.free), "device_id": u.device}
 
 def hf_repo_size(repo_id):
     """Read public Hugging Face metadata only; never fetch model files."""
@@ -60,6 +60,14 @@ report = {
     "gpus": [],
     "ffmpeg_available": shutil.which("ffmpeg") is not None,
     "disk": {},
+    "mount_capability": {
+        "dev_fuse_exists": os.path.exists("/dev/fuse"),
+        "dev_fuse_accessible": os.access("/dev/fuse", os.R_OK | os.W_OK) if os.path.exists("/dev/fuse") else False,
+        "fusermount3": shutil.which("fusermount3"),
+        "fusermount": shutil.which("fusermount"),
+        "mount_command": shutil.which("mount"),
+        "hf_mount_binary": shutil.which("hf-mount"),
+    },
     "isolated_python310": {"attempted": False, "created": False, "path": VENV},
     "checkpoint_repositories": [],
     "checkpoint_size_total_gib": None,
@@ -68,6 +76,8 @@ report = {
     "audio_generated": False,
     "notes": [
         "Only the small uv installer and isolated Python 3.10 runtime/venv may be created.",
+        "The isolated venv is stored under /tmp so Kaggle does not publish it as a notebook output artifact.",
+        "FUSE mount prerequisites are reported for a possible lazy remote-model mount; no mount is attempted by this audit.",
         "No PyTorch/heartlib packages or model weights are installed or downloaded.",
         "System Python and system PyTorch are not replaced.",
         "Checkpoint sizes are metadata estimates from public Hugging Face repository listings.",
@@ -108,7 +118,7 @@ try:
 except Exception as e:
     report["torch_error"] = repr(e)
 
-for path, key in [("/kaggle/working", "working"), ("/kaggle/temp", "temp")]:
+for path, key in [("/", "root"), ("/tmp", "tmp"), ("/kaggle/working", "working"), ("/kaggle/temp", "temp")]:
     value = disk_report(path)
     if value:
         report["disk"][key] = value
@@ -154,6 +164,8 @@ else:
     report["isolated_python310"]["error"] = "Skipped: less than 2 GiB free disk."
 
 report["disk_after_setup"] = {
+    "root": disk_report("/"),
+    "tmp": disk_report("/tmp"),
     "working": disk_report("/kaggle/working"),
     "temp": disk_report("/kaggle/temp"),
 }
