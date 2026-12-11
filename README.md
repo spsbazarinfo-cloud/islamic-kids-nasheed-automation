@@ -1,41 +1,37 @@
 # Islamic Kids Nasheed Automation
 
-An open-source starter project for a human-reviewed pipeline that prepares short-form Islamic kids' nasheed videos using Kaggle GPU notebooks, Python/FFmpeg, GitHub Actions, GitHub Releases, and (later) a Telegram control bot.
+An evolving automation project for SPS BAZAR's original Islamic children's nasheed stories.
 
-## Current stage
+## Current verified foundation
 
-- [x] GitHub public repository created
-- [x] Kaggle GPU smoke test completed by the owner (2 × Tesla T4, 14.56 GB reported per GPU)
-- [x] Kaggle API token added to GitHub Actions secrets (reported by owner)
-- [x] Kaggle API authentication workflow passed (confirmed by owner)
-- [ ] GitHub Actions → Kaggle worker push/run smoke test passed
-- [ ] Video generation model selected and benchmarked
-- [ ] Google Sheets job queue and Telegram bot connected
-- [ ] First reviewed video published as a GitHub Release
+- [x] Public GitHub repository created
+- [x] Owner-reported Kaggle session: 2 × Tesla T4, CUDA and FFmpeg available
+- [x] GitHub Actions Kaggle API authentication passed (owner-confirmed)
+- [x] GitHub-triggered Kaggle GPU + FFmpeg smoke test produced a playable MP4 (owner-confirmed)
+- [x] Google Sheets Apps Script queue/intake scaffold added
+- [x] Reference-based character and visual style notes added from the two owner-supplied published videos
+- [ ] Production audio/nasheed generation model selected and licensed
+- [ ] Character identity workflow and image/video generation benchmarked on T4
+- [ ] End-to-end production worker connected to Google Sheets
+- [ ] First reviewed 30–60 second output completed
 
-## Safety and workflow principles
+## Creative direction
 
-1. GitHub Actions orchestrates jobs; it is not used to run large video-generation models.
-2. Kaggle is an on-demand GPU execution environment, not an always-on server. Quotas and availability can change.
-3. Keep reference photos, source audio, generated media, API keys, and personal data out of this public repository.
-4. Require human review before publishing.
-5. Create one GitHub Release per completed video. Do not delete a Release until another verified backup exists.
+- Vertical 9:16, target 30–60 seconds, Bengali by default.
+- Original Islamic children's nasheed and family stories.
+- Visual continuity based on the owner-supplied published references: recurring South Asian Muslim father, mother and young daughter; blue/navy family wardrobe cues; cinematic realistic 3D family storytelling.
+- The supplied reference MP4s are intentionally not stored in this public repository.
 
 ## Repository layout
 
-- kaggle/ — GPU test and Kaggle notebook metadata example
-- scripts/ — local environment checks and future orchestration code
-- config/ — safe example configuration (no credentials)
-- .github/workflows/ — repository validation workflow
-- docs/ — setup and security notes
+- `apps-script/Code.gs` — Google Sheets queue script.
+- `assets/` — text-only character bible, visual guide, prompt template and audio brief.
+- `kaggle/` — Kaggle GPU smoke-test worker and metadata.
+- `.github/workflows/` — validation, Kaggle worker and Sheets intake workflows.
+- `docs/` — setup, security and workflow notes.
 
-## Next steps
+## Important current limitation
 
-See docs/KAGGLE_SETUP.md and docs/SECURITY.md. Do not add secrets to committed files.
+The Google Sheets integration currently submits and validates job requests in GitHub Actions. It does **not** yet generate lyrics, vocals/nasheed audio, images, animation or a finished MP4. The Kaggle worker is still a smoke test. Production model choice and end-to-end generation must be completed and tested before claiming full automation.
 
-## Verify Kaggle connection
-
-1. Open the repository Actions tab.
-2. Select **Kaggle API authentication check**.
-3. Click **Run workflow** on the `main` branch.
-4. Open the run and confirm the **Verify Kaggle API authentication** step succeeds. The workflow uses the `KAGGLE_API_TOKEN` Actions secret and never prints it.
+See [Google Sheets setup](docs/GOOGLE_SHEETS_SETUP.md), [Kaggle setup](docs/KAGGLE_SETUP.md), and [Security](docs/SECURITY.md).
