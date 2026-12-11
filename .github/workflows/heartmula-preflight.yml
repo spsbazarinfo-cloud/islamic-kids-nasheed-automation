@@ -66,6 +66,7 @@ jobs:
       - name: Push non-destructive preflight to Kaggle
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          KERNEL_ID: spsbazar/islamic-kids-nasheed-automation-gpu-worker
         run: |
           if [ -z "$KAGGLE_API_TOKEN" ]; then
             echo "KAGGLE_API_TOKEN secret is missing or empty."
@@ -73,3 +74,36 @@ jobs:
           fi
           kaggle kernels push -p kaggle/worker
           echo "Kaggle accepted the HeartMuLa preflight upload."
+
+      - name: Wait for Kaggle run and download report
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          KERNEL_ID: spsbazar/islamic-kids-nasheed-automation-gpu-worker
+        run: |
+          mkdir -p /tmp/heartmula-output
+          for attempt in $(seq 1 36); do
+            STATUS="$(kaggle kernels status "$KERNEL_ID" 2>&1 || true)"
+            echo "$STATUS"
+            case "$STATUS" in
+              *COMPLETE*)
+                kaggle kernels output "$KERNEL_ID" -p /tmp/heartmula-output
+                test -f /tmp/heartmula-output/heartmula_preflight_report.json
+                exit 0
+                ;;
+              *ERROR*|*CANCEL*)
+                echo "Kaggle kernel ended unsuccessfully."
+                exit 1
+                ;;
+            esac
+            sleep 20
+          done
+          echo "Timed out waiting for Kaggle kernel. Check the Kaggle notebook page."
+          exit 1
+
+      - name: Upload HeartMuLa preflight report
+        uses: actions/upload-artifact@v4
+        with:
+          name: heartmula-preflight-report
+          path: /tmp/heartmula-output/heartmula_preflight_report.json
+          if-no-files-found: error
+          retention-days: 7
