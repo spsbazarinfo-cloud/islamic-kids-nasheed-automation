@@ -226,11 +226,29 @@ except Exception as exc:
     log("FAILED: " + repr(exc))
     log(report["traceback"])
 finally:
+    # Remove temporary model weights, caches, venv and cloned source before the
+    # Kaggle script exits. Keep only deliverables in /kaggle/working.
+    cleanup_targets = [CKPT_DIR, ENV_DIR, REPO_DIR, "/tmp/hf-home",
+                       "/tmp/heartmula-acceptance_lyrics.txt",
+                       "/tmp/heartmula_acceptance_lyrics.txt",
+                       "/tmp/heartmula_acceptance_tags.txt"]
+    cleanup = []
+    for target in cleanup_targets:
+        try:
+            if os.path.isdir(target):
+                shutil.rmtree(target, ignore_errors=False)
+            elif os.path.exists(target):
+                os.remove(target)
+            cleanup.append({"path": target, "removed": not os.path.exists(target)})
+        except Exception as cleanup_exc:
+            cleanup.append({"path": target, "removed": False, "error": repr(cleanup_exc)})
+    report["cleanup"] = cleanup
     report["finished_utc"] = datetime.now(timezone.utc).isoformat()
     report["storage"]["tmp_free_gib_after"] = round(shutil.disk_usage(TMP).free / 1024**3, 2)
     save_report()
     print(json.dumps(report, ensure_ascii=False, indent=2), flush=True)
     print("HEARTMULA_ACCEPTANCE_STATUS=" + report["status"], flush=True)
+    print("HEARTMULA_TEMP_CLEANUP_COMPLETE=" + str(all(x["removed"] for x in cleanup)), flush=True)
 
 if report["status"] != "audio_generated_pending_human_listening_review":
     raise SystemExit(1)
