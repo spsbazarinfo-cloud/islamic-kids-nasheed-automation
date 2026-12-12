@@ -73,11 +73,11 @@ jobs:
           preflight = (worker / "heartmula_preflight.py").read_text(encoding="utf-8")
           helper = (worker / "heartmula_nfs_probe.py").read_text(encoding="utf-8")
           wrapper = (
-              "from pathlib import Path\\n"
-              "Path('/kaggle/src/heartmula_nfs_probe.py').write_text(" + repr(helper) + ", encoding='utf-8')\\n"
-              "source = " + repr(preflight) + "\\n"
+              "from pathlib import Path\n"
+              "Path('/kaggle/src/heartmula_nfs_probe.py').write_text(" + repr(helper) + ", encoding='utf-8')\n"
+              "source = " + repr(preflight) + "\n"
               "exec(compile(source, '/kaggle/src/heartmula_preflight.py', 'exec'), "
-              "{'__name__': '__main__', '__file__': '/kaggle/src/heartmula_preflight.py'})\\n"
+              "{'__name__': '__main__', '__file__': '/kaggle/src/heartmula_preflight.py'})\n"
           )
           (worker / "heartmula_preflight_bundle.py").write_text(wrapper, encoding="utf-8")
           print("Prepared bundled Kaggle preflight for", notebook_id)
@@ -126,7 +126,7 @@ jobs:
           kaggle kernels output "$KERNEL_ID" -p /tmp/heartmula-output 2>&1 | tee /tmp/heartmula-output/kaggle-output-download.log || true
 
           echo "Downloaded diagnostic files:"
-          find /tmp/heartmula-output -maxdepth 3 -type f -printf '%p (%s bytes)\\n' || true
+          find /tmp/heartmula-output -maxdepth 3 -type f -printf '%p (%s bytes)\n' || true
 
           if [ -f /tmp/heartmula-output/heartmula_preflight_report.json ]; then
             echo "===== HeartMuLa preflight report ====="
