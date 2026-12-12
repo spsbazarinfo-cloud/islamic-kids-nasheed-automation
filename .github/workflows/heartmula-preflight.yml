@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/heartmula-preflight.yml"
       - "kaggle/worker/heartmula_preflight.py"
+      - "kaggle/worker/heartmula_nfs_probe.py"
   workflow_dispatch:
     inputs:
       notebook_id:

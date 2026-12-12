@@ -33,7 +33,10 @@ def main():
             with open(target,"rb") as f:
                 if f.read(4)!=bytes([127,69,76,70]): raise RuntimeError("Not Linux ELF: "+name)
             os.chmod(target,0o755)
-        cmd=[os.path.join(bindir,"hf-mount-x86_64-linux"),"start","--cache-dir",cache,
+        # The controller locates its backend by the canonical sibling name.
+        shutil.copy2(os.path.join(bindir,"hf-mount-x86_64-linux"),os.path.join(bindir,"hf-mount"))
+        shutil.copy2(os.path.join(bindir,"hf-mount-nfs-x86_64-linux"),os.path.join(bindir,"hf-mount-nfs"))
+        cmd=[os.path.join(bindir,"hf-mount"),"start","--cache-dir",cache,
              "--cache-size",str(128*1024*1024),"repo",result["repo_id"],mountpoint]
         r=subprocess.run(cmd,capture_output=True,text=True,timeout=120,env=env)
         result["start_exit_code"]=r.returncode
@@ -59,7 +62,7 @@ def main():
     finally:
         if started:
             try:
-                r=subprocess.run([os.path.join(bindir,"hf-mount-x86_64-linux"),"stop",mountpoint],
+                r=subprocess.run([os.path.join(bindir,"hf-mount"),"stop",mountpoint],
                                  capture_output=True,text=True,timeout=30,env=env)
                 result["stop_exit_code"]=r.returncode
             except Exception as e: result["stop_error"]=repr(e)
