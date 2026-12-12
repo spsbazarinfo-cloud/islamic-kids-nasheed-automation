@@ -56,10 +56,7 @@ jobs:
               "is_private": True,
               "enable_gpu": True,
               "enable_internet": True,
-              "dataset_sources": [
-                  "spsbazar/kaggle-api-credentials",
-                  "spsbazar/heartmula-oss-3b-checkpoints"
-              ]
+              "dataset_sources": ["spsbazar/kaggle-api-credentials"]
           }
           with open("kaggle/worker/kernel-metadata.json", "w", encoding="utf-8") as f:
               json.dump(metadata, f, indent=2)
@@ -83,6 +80,29 @@ jobs:
               exit 1
               ;;
           esac
+
+      - name: Attach persistent model dataset when it already exists
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          if kaggle datasets files spsbazar/heartmula-oss-3b-checkpoints >/dev/null 2>&1; then
+            CACHE_EXISTS=true
+          else
+            CACHE_EXISTS=false
+          fi
+          python - "$CACHE_EXISTS" <<'PY'
+          import json, sys
+          path = "kaggle/worker/kernel-metadata.json"
+          with open(path, encoding="utf-8") as f:
+              metadata = json.load(f)
+          sources = ["spsbazar/kaggle-api-credentials"]
+          if sys.argv[1].lower() == "true":
+              sources.append("spsbazar/heartmula-oss-3b-checkpoints")
+          metadata["dataset_sources"] = sources
+          with open(path, "w", encoding="utf-8") as f:
+              json.dump(metadata, f, indent=2)
+          print("Attached Kaggle inputs:", ", ".join(sources))
+          PY
 
       - name: Push one-shot HeartMuLa GPU worker
         env:
