@@ -42,7 +42,7 @@ def disk_report(path):
     if not os.path.exists(path):
         return None
     u = shutil.disk_usage(path)
-    return {"total_gib": gib(u.total), "free_gib": gib(u.free), "device_id": u.device}
+    return {"total_gib": gib(u.total), "free_gib": gib(u.free), "device_id": os.stat(path).st_dev}
 
 def hf_repo_size(repo_id):
     """Read public Hugging Face metadata only; never fetch model files."""
