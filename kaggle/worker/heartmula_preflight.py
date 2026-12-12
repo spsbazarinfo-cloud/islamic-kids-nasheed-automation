@@ -61,6 +61,7 @@ report = {
     "ffmpeg_available": shutil.which("ffmpeg") is not None,
     "disk": {},
     "mount_capability": {
+        "nfs_mount_test": {"attempted": False, "status": "not_started"},
         "dev_fuse_exists": os.path.exists("/dev/fuse"),
         "dev_fuse_accessible": os.access("/dev/fuse", os.R_OK | os.W_OK) if os.path.exists("/dev/fuse") else False,
         "fusermount3": shutil.which("fusermount3"),
@@ -136,6 +137,12 @@ for repo in MODEL_REPOS:
         report["checkpoint_repositories"].append(hf_repo_size(repo))
     except Exception as e:
         report["checkpoint_repositories"].append({"repo_id": repo, "error": repr(e)})
+
+nfs_probe = subprocess.run([sys.executable, os.path.join(os.path.dirname(__file__), "heartmula_nfs_probe.py")], capture_output=True, text=True, timeout=300)
+try:
+    report["mount_capability"]["nfs_mount_test"] = json.loads(nfs_probe.stdout.split("HEARTMULA_NFS_PROBE_RESULT=", 1)[1])
+except Exception as e:
+    report["mount_capability"]["nfs_mount_test"] = {"attempted": True, "status": "failed", "error": repr(e), "stdout_tail": (nfs_probe.stdout or "")[-1500:], "stderr_tail": (nfs_probe.stderr or "")[-2000:]}
 
 known_sizes = [x["total_bytes"] for x in report["checkpoint_repositories"] if "total_bytes" in x]
 if len(known_sizes) == len(MODEL_REPOS):
