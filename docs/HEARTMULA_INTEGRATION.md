@@ -34,13 +34,13 @@ The upstream project recommends Python 3.10. The existing Kaggle notebook previo
 
 The existing two Tesla T4 GPUs are separate devices; their VRAM is not pooled. The upstream README recommends placing HeartMuLa and HeartCodec on separate GPUs using `--mula_device cuda:0 --codec_device cuda:1`. It documents BF16 as the default HeartMuLa dtype, but T4 should not be assumed to support BF16. The compatibility run must use a supported dtype (try FP16 only if the upstream code path supports it) and verify actual inference. If the model cannot fit or run reliably, stop rather than repeatedly retrying downloads or generation.
 
-The full checkpoints are large (the base 3B repository listing is about 15.8 GB; the recommended release and codec are separate downloads). Confirm available Kaggle disk space before downloading. Cache model files between sessions only in a permitted persistent Kaggle dataset or other approved private storage; never commit model weights to this repository.
+The full checkpoints are large (the base 3B repository listing is about 15.8 GB; the recommended release and codec are separate downloads), and the current Kaggle disk audit found insufficient free space for a full download. The next step is an NFS-first `hf-mount` compatibility probe against only the tiny public `HeartMuLaGen` config repository; no song/codec weights are read during this probe. Even if NFS works, the actual loader must be tested separately for large-shard streaming, random-access latency and cache growth before inference. Do not assume a mount alone makes the full model viable. Never commit model weights to this repository.
 
 ## One controlled acceptance run — no repeated blind tests
 
-1. Run `kaggle/worker/heartmula_preflight.py` first. It must confirm GPU count, each GPU's VRAM, FP16/BF16 capability, free disk, Python version and FFmpeg.
-2. If Python 3.10 + CUDA PyTorch can be installed in isolation and disk/VRAM are sufficient, download the pinned/recommended checkpoints once.
-3. Generate one short (about 20–30 seconds) original Bengali sample from project-owned lyrics. Prompt for a cappella/vocal-only nasheed; no copyrighted reference audio.
+1. Run `kaggle/worker/heartmula_preflight.py` first. It must confirm GPU count, VRAM, dtype capability, free disk, Python, FFmpeg and NFS metadata mount.
+2. If NFS metadata mounting succeeds, separately test a bounded checkpoint-shard read and measure cache/disk use; then test the actual pinned loader. Do not download all checkpoints first.
+3. Only after Python 3.10 + CUDA PyTorch, storage, loader and VRAM are verified, generate one short (about 20–30 seconds) original Bengali sample. Prompt for a cappella/vocal-only nasheed; no copyrighted reference audio.
 4. Save audio, generation log, checkpoint revisions, license/provenance manifest, peak VRAM and elapsed time.
 5. Human reviewer checks Bengali pronunciation, exact lyric delivery, vocal quality, unwanted instruments, clipping and child-appropriateness.
 6. If it fails, record the exact failure and stop. Do not run a batch of alternative seeds/models. Decide whether a single targeted correction is justified before any second generation.
