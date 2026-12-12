@@ -21,7 +21,7 @@ REPO_DIR = "/tmp/heartlib"
 CKPT_DIR = "/tmp/heartmula-ckpt"
 CKPT_INPUT = "/kaggle/input/heartmula-oss-3b-checkpoints"
 CACHE_DATASET_ID = "spsbazar/heartmula-oss-3b-checkpoints"
-CREDENTIALS_INPUT = "/kaggle/input/kaggle-api-credentials/kaggle.json"
+CREDENTIALS_INPUT = "/kaggle/input/kaggle-api-credentials/access_token"
 KAGGLE_ENV_DIR = "/tmp/kaggle-cli-py311"
 LOG_PATH = os.path.join(OUT, "heartmula_acceptance_install.log")
 REPORT_PATH = os.path.join(OUT, "heartmula_acceptance_report.json")
@@ -184,11 +184,11 @@ try:
         if not os.path.isfile(CREDENTIALS_INPUT):
             raise RuntimeError(
                 "Private Kaggle credentials dataset is missing. Create spsbazar/kaggle-api-credentials "
-                "with kaggle.json at its root, then rerun this workflow."
+                "with an access_token file at its root, then rerun this workflow."
             )
         os.makedirs("/tmp/kaggle-config", exist_ok=True)
-        shutil.copy2(CREDENTIALS_INPUT, "/tmp/kaggle-config/kaggle.json")
-        os.chmod("/tmp/kaggle-config/kaggle.json", 0o600)
+        shutil.copy2(CREDENTIALS_INPUT, "/tmp/kaggle-config/access_token")
+        os.chmod("/tmp/kaggle-config/access_token", 0o600)
         kaggle_env = os.environ.copy()
         kaggle_env["KAGGLE_CONFIG_DIR"] = "/tmp/kaggle-config"
         run([sys.executable, "-m", "uv", "python", "install", "3.11"],
