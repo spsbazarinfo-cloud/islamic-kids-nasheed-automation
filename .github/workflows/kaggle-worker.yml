@@ -8,6 +8,10 @@ on:
         required: true
         type: string
 
+concurrency:
+  group: kaggle-gpu-${{ github.repository }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
