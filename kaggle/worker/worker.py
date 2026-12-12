@@ -129,7 +129,6 @@ try:
          "torch.ones((64,64),device=f'cuda:{i}',dtype=torch.float16)).shape==(64,64)) "
          "for i in range(torch.cuda.device_count())]}))"],
         text=True, env=pip_env, timeout=180)
-    )
     report["isolated_runtime"]["torch_gpu_check"] = json.loads(check.strip().splitlines()[-1])
     if not report["isolated_runtime"]["torch_gpu_check"]["available"] or report["isolated_runtime"]["torch_gpu_check"]["count"] < 2:
         raise RuntimeError("Isolated CUDA PyTorch cannot see both GPUs.")
