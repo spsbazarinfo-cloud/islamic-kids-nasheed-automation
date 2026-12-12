@@ -15,7 +15,7 @@ on:
         type: string
 
 concurrency:
-  group: kaggle-gpu-\${{ github.repository }}
+  group: kaggle-gpu-${{ github.repository }}
   cancel-in-progress: false
 
 permissions:
@@ -41,7 +41,7 @@ jobs:
 
       - name: Prepare GPU Kaggle notebook
         env:
-          INPUT_NOTEBOOK_ID: \${{ inputs.notebook_id }}
+          INPUT_NOTEBOOK_ID: ${{ inputs.notebook_id }}
         run: |
           python - <<'PY'
           import json, os
@@ -68,8 +68,8 @@ jobs:
 
       - name: Refuse duplicate Kaggle GPU sessions
         env:
-          KAGGLE_API_TOKEN: \${{ secrets.KAGGLE_API_TOKEN }}
-          KERNEL_ID: \${{ inputs.notebook_id || 'spsbazar/islamic-kids-nasheed-automation-gpu-worker' }}
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          KERNEL_ID: ${{ inputs.notebook_id || 'spsbazar/islamic-kids-nasheed-automation-gpu-worker' }}
         run: |
           if [ -z "$KAGGLE_API_TOKEN" ]; then
             echo "KAGGLE_API_TOKEN secret is missing or empty."
@@ -86,7 +86,7 @@ jobs:
 
       - name: Push one-shot HeartMuLa GPU worker
         env:
-          KAGGLE_API_TOKEN: \${{ secrets.KAGGLE_API_TOKEN }}
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
           kaggle kernels push -p kaggle/worker
           echo "Kaggle accepted the one-shot HeartMuLa GPU acceptance worker."
@@ -95,8 +95,8 @@ jobs:
         id: kaggle_run
         continue-on-error: true
         env:
-          KAGGLE_API_TOKEN: \${{ secrets.KAGGLE_API_TOKEN }}
-          KERNEL_ID: \${{ inputs.notebook_id || 'spsbazar/islamic-kids-nasheed-automation-gpu-worker' }}
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          KERNEL_ID: ${{ inputs.notebook_id || 'spsbazar/islamic-kids-nasheed-automation-gpu-worker' }}
         run: |
           mkdir -p /tmp/heartmula-output
           RESULT="unknown"
