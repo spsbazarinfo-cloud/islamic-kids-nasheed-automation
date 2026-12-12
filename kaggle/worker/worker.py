@@ -6,6 +6,7 @@ This is deliberately a single acceptance sample, not a batch generator.
 """
 import hashlib
 import json
+import glob
 import os
 import shutil
 import subprocess
@@ -18,6 +19,10 @@ TMP = "/tmp"
 ENV_DIR = "/tmp/heartmula-py310"
 REPO_DIR = "/tmp/heartlib"
 CKPT_DIR = "/tmp/heartmula-ckpt"
+CKPT_INPUT = "/kaggle/input/heartmula-oss-3b-checkpoints"
+CACHE_DATASET_ID = "spsbazar/heartmula-oss-3b-checkpoints"
+CREDENTIALS_INPUT = "/kaggle/input/kaggle-api-credentials/kaggle.json"
+KAGGLE_ENV_DIR = "/tmp/kaggle-cli-py311"
 LOG_PATH = os.path.join(OUT, "heartmula_acceptance_install.log")
 REPORT_PATH = os.path.join(OUT, "heartmula_acceptance_report.json")
 AUDIO_PATH = os.path.join(OUT, "heartmula_bengali_acceptance.mp3")
@@ -40,7 +45,7 @@ report = {
     "notes": [
         "Single original Bengali acceptance sample only.",
         "Vocal-only/acapella tags are a request, not a guaranteed model constraint; human listening review is required.",
-        "NFS/FUSE are not used. Model files are staged under /tmp in this same Kaggle session."
+        "NFS/FUSE are not used. Models are downloaded to /tmp once, persisted in a private Kaggle Dataset, then reused from /kaggle/input on later runs."
     ]
 }
 
@@ -53,6 +58,18 @@ def log(message):
     with open(LOG_PATH, "a", encoding="utf-8") as f:
         f.write(str(message) + "\n")
     print(message, flush=True)
+
+def checkpoint_ready(path):
+    required = ["config.json", "gen_config.json", "tokenizer.json"]
+    if not os.path.isdir(path) or not all(os.path.isfile(os.path.join(path, x)) for x in required):
+        return False
+    for folder in ["HeartMuLa-oss-3B", "HeartCodec-oss"]:
+        full = os.path.join(path, folder)
+        if not os.path.isdir(full) or not any(os.path.isfile(os.path.join(root, name))
+                                              for root, _, files in os.walk(full) for name in files):
+            return False
+    return True
+
 
 def run(cmd, *, env=None, cwd=None, timeout=None, label=None):
     log("\n===== " + (label or "COMMAND") + " =====")
@@ -139,22 +156,61 @@ try:
     run([py, "-m", "pip", "install", "--no-cache-dir", "-e", "."],
         cwd=REPO_DIR, env=pip_env, timeout=2400, label="Install heartlib and dependencies")
 
-    # Gate 5: download all three public checkpoint repositories directly into /tmp.
-    os.makedirs(CKPT_DIR, exist_ok=True)
-    run([py, "-m", "pip", "install", "--no-cache-dir", "huggingface_hub[hf_transfer]"],
-        env=pip_env, timeout=300, label="Install Hugging Face downloader")
-    hf = os.path.join(ENV_DIR, "bin", "hf")
-    run([hf, "download", "HeartMuLa/HeartMuLaGen", "--local-dir", CKPT_DIR],
-        env=pip_env, timeout=1800, label="Download shared HeartMuLa config")
-    run([hf, "download", "HeartMuLa/HeartMuLa-oss-3B-happy-new-year",
-         "--local-dir", os.path.join(CKPT_DIR, "HeartMuLa-oss-3B")],
-        env=pip_env, timeout=3600, label="Download HeartMuLa 3B checkpoint")
-    run([hf, "download", "HeartMuLa/HeartCodec-oss-20260123",
-         "--local-dir", os.path.join(CKPT_DIR, "HeartCodec-oss")],
-        env=pip_env, timeout=2400, label="Download HeartCodec checkpoint")
-    report["storage"]["tmp_free_gib_after_download"] = round(
-        shutil.disk_usage(TMP).free / 1024**3, 2
-    )
+    # Gate 5: reuse the persistent private Kaggle Dataset when attached.
+    if checkpoint_ready(CKPT_INPUT):
+        CKPT_DIR = CKPT_INPUT
+        report["storage"]["checkpoint_source"] = "private_kaggle_dataset"
+        report["storage"]["checkpoint_dataset"] = CACHE_DATASET_ID
+        log("Verified persistent checkpoint dataset; skipping all model downloads.")
+    else:
+        os.makedirs(CKPT_DIR, exist_ok=True)
+        run([py, "-m", "pip", "install", "--no-cache-dir", "huggingface_hub[hf_transfer]"],
+            env=pip_env, timeout=300, label="Install Hugging Face downloader")
+        hf = os.path.join(ENV_DIR, "bin", "hf")
+        run([hf, "download", "HeartMuLa/HeartMuLaGen", "--local-dir", CKPT_DIR],
+            env=pip_env, timeout=1800, label="Download shared HeartMuLa config")
+        run([hf, "download", "HeartMuLa/HeartMuLa-oss-3B-happy-new-year",
+             "--local-dir", os.path.join(CKPT_DIR, "HeartMuLa-oss-3B")],
+            env=pip_env, timeout=3600, label="Download HeartMuLa 3B checkpoint")
+        run([hf, "download", "HeartMuLa/HeartCodec-oss-20260123",
+             "--local-dir", os.path.join(CKPT_DIR, "HeartCodec-oss")],
+            env=pip_env, timeout=2400, label="Download HeartCodec checkpoint")
+        report["storage"]["checkpoint_source"] = "fresh_download_to_tmp"
+        report["storage"]["tmp_free_gib_after_download"] = round(
+            shutil.disk_usage(TMP).free / 1024**3, 2
+        )
+
+        # Persist weights once. The credential dataset is private and is mounted read-only.
+        if not os.path.isfile(CREDENTIALS_INPUT):
+            raise RuntimeError(
+                "Private Kaggle credentials dataset is missing. Create spsbazar/kaggle-api-credentials "
+                "with kaggle.json at its root, then rerun this workflow."
+            )
+        os.makedirs("/tmp/kaggle-config", exist_ok=True)
+        shutil.copy2(CREDENTIALS_INPUT, "/tmp/kaggle-config/kaggle.json")
+        os.chmod("/tmp/kaggle-config/kaggle.json", 0o600)
+        kaggle_env = os.environ.copy()
+        kaggle_env["KAGGLE_CONFIG_DIR"] = "/tmp/kaggle-config"
+        run([sys.executable, "-m", "uv", "python", "install", "3.11"],
+            timeout=600, label="Install isolated Python 3.11 for Kaggle dataset upload")
+        run([sys.executable, "-m", "uv", "venv", "--python", "3.11", KAGGLE_ENV_DIR],
+            timeout=180, label="Create isolated Kaggle CLI environment")
+        kaggle_cli = os.path.join(KAGGLE_ENV_DIR, "bin", "kaggle")
+        run([os.path.join(KAGGLE_ENV_DIR, "bin", "python"), "-m", "pip",
+             "install", "--no-cache-dir", "kaggle>=1.8.0"],
+            env=kaggle_env, timeout=600, label="Install Kaggle dataset uploader")
+        metadata = {
+            "title": "HeartMuLa OSS 3B Checkpoints",
+            "id": CACHE_DATASET_ID,
+            "licenses": [{"name": "Apache 2.0"}],
+            "description": "Private cache of official HeartMuLa OSS 3B, HeartCodec and shared generation config."
+        }
+        with open(os.path.join(CKPT_DIR, "dataset-metadata.json"), "w", encoding="utf-8") as f:
+            json.dump(metadata, f, ensure_ascii=False, indent=2)
+        run([kaggle_cli, "datasets", "create", "-p", CKPT_DIR, "--dir-mode", "tar", "-q"],
+            env=kaggle_env, timeout=5400, label="Upload private HeartMuLa checkpoint dataset")
+        report["storage"]["checkpoint_persisted"] = True
+        report["storage"]["checkpoint_dataset"] = CACHE_DATASET_ID
 
     # Gate 6: one short original Bengali sample. The model is split across the two T4s.
     lyrics_path = "/tmp/heartmula_acceptance_lyrics.txt"
@@ -228,10 +284,12 @@ except Exception as exc:
 finally:
     # Remove temporary model weights, caches, venv and cloned source before the
     # Kaggle script exits. Keep only deliverables in /kaggle/working.
-    cleanup_targets = [CKPT_DIR, ENV_DIR, REPO_DIR, "/tmp/hf-home",
+    cleanup_targets = [ENV_DIR, REPO_DIR, "/tmp/hf-home", KAGGLE_ENV_DIR, "/tmp/kaggle-config",
                        "/tmp/heartmula-acceptance_lyrics.txt",
                        "/tmp/heartmula_acceptance_lyrics.txt",
                        "/tmp/heartmula_acceptance_tags.txt"]
+    if CKPT_DIR != CKPT_INPUT:
+        cleanup_targets.append(CKPT_DIR)
     cleanup = []
     for target in cleanup_targets:
         try:
