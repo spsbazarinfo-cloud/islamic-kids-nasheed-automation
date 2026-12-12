@@ -138,11 +138,28 @@ for repo in MODEL_REPOS:
     except Exception as e:
         report["checkpoint_repositories"].append({"repo_id": repo, "error": repr(e)})
 
-nfs_probe = subprocess.run([sys.executable, os.path.join(os.path.dirname(__file__), "heartmula_nfs_probe.py")], capture_output=True, text=True, timeout=300)
+# Kaggle's script-kernel upload may not include auxiliary files. Treat the
+# NFS helper as optional so a missing helper cannot abort the entire audit.
+helper_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "heartmula_nfs_probe.py")
 try:
-    report["mount_capability"]["nfs_mount_test"] = json.loads(nfs_probe.stdout.split("HEARTMULA_NFS_PROBE_RESULT=", 1)[1])
+    if not os.path.isfile(helper_path):
+        raise FileNotFoundError("Kaggle upload did not include auxiliary file: " + helper_path)
+    nfs_probe = subprocess.run(
+        [sys.executable, helper_path], capture_output=True, text=True, timeout=300
+    )
+    marker = "HEARTMULA_NFS_PROBE_RESULT="
+    if marker not in nfs_probe.stdout:
+        raise RuntimeError(
+            "NFS helper returned no result marker; exit=" + str(nfs_probe.returncode)
+            + "; stderr=" + (nfs_probe.stderr or "")[-2000:]
+        )
+    report["mount_capability"]["nfs_mount_test"] = json.loads(
+        nfs_probe.stdout.split(marker, 1)[1]
+    )
 except Exception as e:
-    report["mount_capability"]["nfs_mount_test"] = {"attempted": True, "status": "failed", "error": repr(e), "stdout_tail": (nfs_probe.stdout or "")[-1500:], "stderr_tail": (nfs_probe.stderr or "")[-2000:]}
+    report["mount_capability"]["nfs_mount_test"] = {
+        "attempted": True, "status": "failed", "error": repr(e)
+    }
 
 known_sizes = [x["total_bytes"] for x in report["checkpoint_repositories"] if "total_bytes" in x]
 if len(known_sizes) == len(MODEL_REPOS):
