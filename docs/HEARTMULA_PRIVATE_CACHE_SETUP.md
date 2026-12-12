@@ -9,7 +9,7 @@ The first run must publish the downloaded checkpoints as a private Kaggle Datase
 1. Open https://www.kaggle.com/settings and create a dedicated API token.
 2. On your computer, create a folder named `kaggle-api-credentials`.
 3. Inside it, create a plain-text file named exactly `access_token`. Paste only the API token into that file.
-4. On Kaggle, create a Dataset owned by `spsbazar` with the exact URL slug `kaggle-api-credentials`. Upload that folder and keep the Dataset **Private**.
+4. On Kaggle, create a Dataset owned by `spsbazar` with the exact URL slug `kaggle-api-credentials`. Upload the single `access_token` file so it appears at the Dataset root, and keep the Dataset **Private**.
 5. Never upload this credential dataset to GitHub, make it public, or share it with collaborators. If the token is exposed, revoke it in Kaggle Settings and create a replacement.
 
 The worker reads the token from the mounted private dataset, copies it to a temporary permission-restricted file, and uses it only to publish the checkpoint cache.
