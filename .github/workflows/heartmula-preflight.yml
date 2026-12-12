@@ -56,7 +56,7 @@ jobs:
           metadata = {
               "id": notebook_id,
               "title": slug,
-              "code_file": "heartmula_preflight.py",
+              "code_file": "heartmula_preflight_bundle.py",
               "language": "python",
               "kernel_type": "script",
               "is_private": True,
@@ -65,7 +65,22 @@ jobs:
           }
           with open("kaggle/worker/kernel-metadata.json", "w", encoding="utf-8") as f:
               json.dump(metadata, f, indent=2)
-          print("Prepared Kaggle preflight for", notebook_id)
+
+          # Kaggle script kernels upload only the declared code_file. Bundle the
+          # helper into that one script and materialize it at runtime.
+          from pathlib import Path
+          worker = Path("kaggle/worker")
+          preflight = (worker / "heartmula_preflight.py").read_text(encoding="utf-8")
+          helper = (worker / "heartmula_nfs_probe.py").read_text(encoding="utf-8")
+          wrapper = (
+              "from pathlib import Path\\n"
+              "Path('/kaggle/src/heartmula_nfs_probe.py').write_text(" + repr(helper) + ", encoding='utf-8')\\n"
+              "source = " + repr(preflight) + "\\n"
+              "exec(compile(source, '/kaggle/src/heartmula_preflight.py', 'exec'), "
+              "{'__name__': '__main__', '__file__': '/kaggle/src/heartmula_preflight.py'})\\n"
+          )
+          (worker / "heartmula_preflight_bundle.py").write_text(wrapper, encoding="utf-8")
+          print("Prepared bundled Kaggle preflight for", notebook_id)
           PY
 
       - name: Push non-destructive preflight to Kaggle
