@@ -88,7 +88,7 @@ jobs:
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
-          kaggle kernels push -p kaggle/worker
+          kaggle kernels push -p kaggle/worker --timeout 5400
           echo "Kaggle accepted the one-shot HeartMuLa GPU acceptance worker."
 
       - name: Wait for generation and collect outputs
@@ -100,7 +100,7 @@ jobs:
         run: |
           mkdir -p /tmp/heartmula-output
           RESULT="unknown"
-          for attempt in $(seq 1 120); do
+          for attempt in $(seq 1 180); do
             STATUS="$(kaggle kernels status "$KERNEL_ID" 2>&1 || true)"
             echo "Poll $attempt/120: $STATUS"
             case "$STATUS" in
@@ -137,6 +137,7 @@ jobs:
             exit 0
           fi
           echo "Kaggle did not complete the acceptance run (result=$RESULT)."
+          echo "Worker has a 5400-second execution cap; do not start another GPU session until status is terminal."
           exit 1
 
       - name: Preserve audio, logs and report
