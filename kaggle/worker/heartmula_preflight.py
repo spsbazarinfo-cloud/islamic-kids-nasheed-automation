@@ -10,12 +10,24 @@ import platform
 import shutil
 import subprocess
 import sys
+import traceback
 import urllib.request
 from datetime import datetime, timezone
 
 OUT = "/kaggle/working"
 VENV = "/tmp/heartmula-py310"  # Keep the venv out of Kaggle notebook output artifacts.
 os.makedirs(OUT, exist_ok=True)
+
+def _save_uncaught_exception(exc_type, exc_value, exc_tb):
+    """Persist Python-level failures so Kaggle ERROR runs remain diagnosable."""
+    rendered = "".join(traceback.format_exception(exc_type, exc_value, exc_tb))
+    try:
+        with open(os.path.join(OUT, "heartmula_preflight_traceback.txt"), "w", encoding="utf-8") as f:
+            f.write(rendered)
+    finally:
+        sys.__excepthook__(exc_type, exc_value, exc_tb)
+
+sys.excepthook = _save_uncaught_exception
 
 MODEL_REPOS = [
     "HeartMuLa/HeartMuLa-oss-3B-happy-new-year",

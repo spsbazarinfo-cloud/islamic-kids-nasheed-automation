@@ -80,35 +80,65 @@ jobs:
           kaggle kernels push -p kaggle/worker
           echo "Kaggle accepted the HeartMuLa preflight upload."
 
-      - name: Wait for Kaggle run and download report
+      - name: Wait for Kaggle run and collect diagnostics
+        id: kaggle_run
+        continue-on-error: true
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
           KERNEL_ID: ${{ inputs.notebook_id || 'spsbazar/islamic-kids-nasheed-automation-gpu-worker' }}
         run: |
           mkdir -p /tmp/heartmula-output
+          RESULT="unknown"
           for attempt in $(seq 1 90); do
             STATUS="$(kaggle kernels status "$KERNEL_ID" 2>&1 || true)"
             echo "$STATUS"
             case "$STATUS" in
               *COMPLETE*)
-                kaggle kernels output "$KERNEL_ID" -p /tmp/heartmula-output
-                test -f /tmp/heartmula-output/heartmula_preflight_report.json
-                exit 0
+                RESULT="complete"
+                break
                 ;;
               *ERROR*|*CANCEL*)
-                echo "Kaggle kernel ended unsuccessfully."
-                exit 1
+                RESULT="failed"
+                echo "Kaggle kernel ended unsuccessfully; attempting to retrieve any saved output."
+                break
                 ;;
             esac
             sleep 20
           done
-          echo "Timed out after 30 minutes. Kaggle may still be QUEUED; inspect the notebook Output/Logs before retrying."
+
+          echo "KAGGLE_RESULT=$RESULT" | tee /tmp/heartmula-output/kaggle-status.txt
+          echo "Attempting Kaggle output retrieval..."
+          kaggle kernels output "$KERNEL_ID" -p /tmp/heartmula-output 2>&1 | tee /tmp/heartmula-output/kaggle-output-download.log || true
+
+          echo "Downloaded diagnostic files:"
+          find /tmp/heartmula-output -maxdepth 3 -type f -printf '%p (%s bytes)\\n' || true
+
+          if [ -f /tmp/heartmula-output/heartmula_preflight_report.json ]; then
+            echo "===== HeartMuLa preflight report ====="
+            cat /tmp/heartmula-output/heartmula_preflight_report.json
+          fi
+          if [ -f /tmp/heartmula-output/heartmula_preflight_traceback.txt ]; then
+            echo "===== Python traceback ====="
+            cat /tmp/heartmula-output/heartmula_preflight_traceback.txt
+          fi
+
+          if [ "$RESULT" = "complete" ] && [ -f /tmp/heartmula-output/heartmula_preflight_report.json ]; then
+            exit 0
+          fi
+          echo "Kaggle run did not produce a complete preflight report (result=$RESULT)."
           exit 1
 
-      - name: Upload HeartMuLa preflight report
+      - name: Preserve HeartMuLa diagnostics
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: heartmula-preflight-report
-          path: /tmp/heartmula-output/heartmula_preflight_report.json
-          if-no-files-found: error
+          name: heartmula-preflight-diagnostics
+          path: /tmp/heartmula-output/
+          if-no-files-found: warn
           retention-days: 7
+
+      - name: Fail workflow when Kaggle preflight failed
+        if: steps.kaggle_run.outcome == 'failure'
+        run: |
+          echo "Kaggle preflight failed. Download the heartmula-preflight-diagnostics artifact for the saved report/traceback."
+          exit 1
