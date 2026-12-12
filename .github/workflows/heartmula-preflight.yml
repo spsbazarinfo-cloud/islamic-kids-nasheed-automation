@@ -59,7 +59,7 @@ jobs:
               "language": "python",
               "kernel_type": "script",
               "is_private": True,
-              "enable_gpu": True,
+              "enable_gpu": False,
               "enable_internet": True
           }
           with open("kaggle/worker/kernel-metadata.json", "w", encoding="utf-8") as f:
@@ -117,9 +117,10 @@ jobs:
         run: |
           mkdir -p /tmp/heartmula-output
           RESULT="unknown"
-          for attempt in $(seq 1 60); do
+          QUEUED_COUNT=0
+          for attempt in $(seq 1 45); do
             STATUS="$(kaggle kernels status "$KERNEL_ID" 2>&1 || true)"
-            echo "Poll $attempt/60: $STATUS"
+            echo "Poll $attempt/45: $STATUS"
             case "$STATUS" in
               *COMPLETE*)
                 RESULT="complete"
@@ -129,6 +130,20 @@ jobs:
                 RESULT="failed"
                 echo "Kaggle kernel ended unsuccessfully; attempting to retrieve any saved output."
                 break
+                ;;
+              *QUEUED*)
+                QUEUED_COUNT=$((QUEUED_COUNT + 1))
+                if [ "$QUEUED_COUNT" -ge 5 ]; then
+                  RESULT="queued_timeout"
+                  echo "Kaggle kept this CPU-only preflight queued for five polls; stopping instead of waiting indefinitely."
+                  break
+                fi
+                ;;
+              *RUNNING*)
+                QUEUED_COUNT=0
+                ;;
+              *)
+                echo "Kaggle returned an unrecognized status; continuing briefly."
                 ;;
             esac
             sleep 20
