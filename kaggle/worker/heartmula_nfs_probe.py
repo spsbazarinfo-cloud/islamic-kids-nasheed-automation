@@ -141,6 +141,44 @@ def obtain_mount_helper(tmp_root):
     return result
 
 
+def probe_tmp_capacity(required_gib=34):
+    """Reserve and release real filesystem blocks to test /tmp quota, not just df free space."""
+    path = "/tmp/heartmula-nfs-diagnostics/tmp-capacity-probe.bin"
+    required_bytes = int(required_gib * 1024**3)
+    result = {"path": path, "required_gib": required_gib, "attempted": True,
+              "allocated": False, "cleaned": False}
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    try:
+        fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
+        try:
+            if hasattr(os, "posix_fallocate"):
+                os.posix_fallocate(fd, 0, required_bytes)
+                result["allocation_method"] = "posix_fallocate"
+            else:
+                # Conservative fallback: physically write 256 MiB, not a sparse truncate.
+                block = bytes(1024 * 1024)
+                written = 0
+                while written < 256 * 1024**2:
+                    os.write(fd, block)
+                    written += len(block)
+                result["allocation_method"] = "256MiB_write_fallback"
+                result["fallback_written_mib"] = written // (1024**2)
+            result["allocated"] = True
+        finally:
+            os.close(fd)
+    except Exception as exc:
+        result["error"] = repr(exc)
+    finally:
+        try:
+            if os.path.exists(path):
+                os.remove(path)
+            result["cleaned"] = not os.path.exists(path)
+        except Exception as exc:
+            result["cleanup_error"] = repr(exc)
+    result["tmp_free_gib_after"] = round(shutil.disk_usage("/tmp").free / 1024**3, 2)
+    return result
+
+
 def main():
     tmp_root = "/tmp/heartmula-nfs-diagnostics"
     bindir = os.path.join(tmp_root, "hf-mount-bin")
@@ -153,6 +191,7 @@ def main():
               "hf_mount_version": HF_MOUNT_VERSION, "repo_id": REPO_ID,
               "cache_limit_mib": 128, "files_read": [], "bytes_read": 0}
     result["capabilities"] = capabilities()
+    result["tmp_capacity_probe"] = probe_tmp_capacity(34)
     result["system_tools"] = {name: shutil.which(name) for name in
                               ("mount.nfs", "mount.nfs4", "mount", "umount", "fusermount3")}
     result["nfs_common"] = obtain_mount_helper(tmp_root)
