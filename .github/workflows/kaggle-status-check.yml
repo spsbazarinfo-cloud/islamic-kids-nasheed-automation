@@ -1,0 +1,105 @@
+name: Kaggle GPU session status check
+
+on:
+  workflow_dispatch:
+    inputs:
+      notebook_id:
+        description: "Kaggle notebook ID to inspect (read-only)"
+        required: false
+        default: "spsbazar/islamic-kids-nasheed-automation-gpu-worker"
+        type: string
+
+# Deliberately separate from the GPU-generation concurrency group.
+# This workflow only reads Kaggle status; it never pushes, stops, or restarts a kernel.
+concurrency:
+  group: kaggle-status-readonly-${{ github.repository }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  status-check:
+    name: Read Kaggle kernel status (no GPU launch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Validate notebook ID
+        id: validate
+        env:
+          INPUT_NOTEBOOK_ID: ${{ inputs.notebook_id }}
+        run: |
+          NOTEBOOK_ID="${INPUT_NOTEBOOK_ID:-spsbazar/islamic-kids-nasheed-automation-gpu-worker}"
+          if [[ ! "$NOTEBOOK_ID" =~ ^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$ ]]; then
+            echo "Invalid notebook_id. Expected username/notebook-slug."
+            exit 1
+          fi
+          echo "notebook_id=$NOTEBOOK_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Install Kaggle CLI
+        run: |
+          python -m pip install --disable-pip-version-check --no-input kaggle
+
+      - name: Query current Kaggle status (read-only)
+        id: status
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          KERNEL_ID: ${{ steps.validate.outputs.notebook_id }}
+        run: |
+          set +e
+          if [ -z "$KAGGLE_API_TOKEN" ]; then
+            echo "KAGGLE_API_TOKEN secret is missing or empty." | tee status.txt
+            echo "state=AUTH_ERROR" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+
+          OUTPUT="$(kaggle kernels status "$KERNEL_ID" 2>&1)"
+          EXIT_CODE=$?
+          printf '%s\n' "$OUTPUT" | tee status.txt
+          echo "cli_exit_code=$EXIT_CODE" >> "$GITHUB_OUTPUT"
+
+          UPPER="$(printf '%s' "$OUTPUT" | tr '[:lower:]' '[:upper:]')"
+          if [[ "$UPPER" == *"QUEUED"* ]]; then
+            STATE="QUEUED"
+          elif [[ "$UPPER" == *"RUNNING"* ]]; then
+            STATE="RUNNING"
+          elif [[ "$UPPER" == *"COMPLETE"* ]]; then
+            STATE="COMPLETE"
+          elif [[ "$UPPER" == *"CANCEL"* ]]; then
+            STATE="CANCELLED"
+          elif [[ "$UPPER" == *"ERROR"* ]]; then
+            STATE="ERROR"
+          elif [ "$EXIT_CODE" -ne 0 ]; then
+            STATE="QUERY_ERROR"
+          else
+            STATE="UNKNOWN"
+          fi
+
+          echo "state=$STATE" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Kaggle kernel status (read-only)"
+            echo
+            echo "- Notebook: `$KERNEL_ID`"
+            echo "- Status: **$STATE**"
+            echo "- Kaggle CLI exit code: $EXIT_CODE"
+            echo
+            echo 'Raw Kaggle response:'
+            echo '```text'
+            printf '%s\n' "$OUTPUT"
+            echo '```'
+            echo
+            echo "This workflow did not push, stop, restart, or download output from the Kaggle kernel."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$STATE" = "QUERY_ERROR" ] || [ "$STATE" = "AUTH_ERROR" ]; then
+            exit 1
+          fi
+
+      - name: Save status report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kaggle-readonly-status
+          path: status.txt
+          if-no-files-found: ignore
+          retention-days: 7
