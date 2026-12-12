@@ -73,10 +73,10 @@ jobs:
           helper = (worker / "heartmula_nfs_probe.py").read_text(encoding="utf-8")
           wrapper = (
               "from pathlib import Path\n"
-              "Path('/kaggle/src/heartmula_nfs_probe.py').write_text(" + repr(helper) + ", encoding='utf-8')\n"
+              "Path('/kaggle/working/heartmula_nfs_probe.py').write_text(" + repr(helper) + ", encoding='utf-8')\n"
               "source = " + repr(preflight) + "\n"
-              "exec(compile(source, '/kaggle/src/heartmula_preflight.py', 'exec'), "
-              "{'__name__': '__main__', '__file__': '/kaggle/src/heartmula_preflight.py'})\n"
+              "exec(compile(source, '/kaggle/working/heartmula_preflight.py', 'exec'), "
+              "{'__name__': '__main__', '__file__': '/kaggle/working/heartmula_preflight.py'})\n"
           )
           (worker / "heartmula_preflight_bundle.py").write_text(wrapper, encoding="utf-8")
           print("Prepared bundled Kaggle preflight for", notebook_id)
