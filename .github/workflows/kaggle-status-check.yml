@@ -79,7 +79,7 @@ jobs:
           {
             echo "## Kaggle kernel status (read-only)"
             echo
-            echo "- Notebook: `$KERNEL_ID`"
+            echo "- Notebook: $KERNEL_ID"
             echo "- Status: **$STATE**"
             echo "- Kaggle CLI exit code: $EXIT_CODE"
             echo
