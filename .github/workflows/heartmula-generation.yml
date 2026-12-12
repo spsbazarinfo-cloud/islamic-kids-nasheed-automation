@@ -1,11 +1,7 @@
 name: HeartMuLa Bengali acceptance generation
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/heartmula-generation.yml"
-      - "kaggle/worker/worker.py"
+  # Manual only: model-cache setup must be confirmed before any GPU session.
   workflow_dispatch:
     inputs:
       notebook_id:
@@ -59,7 +55,11 @@ jobs:
               "kernel_type": "script",
               "is_private": True,
               "enable_gpu": True,
-              "enable_internet": True
+              "enable_internet": True,
+              "dataset_sources": [
+                  "spsbazar/kaggle-api-credentials",
+                  "spsbazar/heartmula-oss-3b-checkpoints"
+              ]
           }
           with open("kaggle/worker/kernel-metadata.json", "w", encoding="utf-8") as f:
               json.dump(metadata, f, indent=2)
@@ -102,7 +102,7 @@ jobs:
           RESULT="unknown"
           for attempt in $(seq 1 180); do
             STATUS="$(kaggle kernels status "$KERNEL_ID" 2>&1 || true)"
-            echo "Poll $attempt/120: $STATUS"
+            echo "Poll $attempt/180: $STATUS"
             case "$STATUS" in
               *COMPLETE*)
                 RESULT="complete"
