@@ -1,42 +1,60 @@
-# Islamic Kids Nasheed Automation
+# SPS BAZAR — Islamic Kids Nasheed Shorts Automation
 
-An evolving automation project for SPS BAZAR's original Islamic children's nasheed stories.
+A staged automation project for original Bengali Islamic children's nasheeds and vertical story videos.
 
-## Current verified foundation
+## Current verified state (13 December 2026)
 
-- [x] Public GitHub repository created
-- [x] Owner-reported Kaggle session: 2 × Tesla T4, CUDA and FFmpeg available
-- [x] GitHub Actions Kaggle API authentication passed (owner-confirmed)
-- [x] GitHub-triggered Kaggle GPU + FFmpeg smoke test produced a playable MP4 (owner-confirmed)
-- [x] Google Sheets Apps Script queue/intake scaffold added
-- [x] Reference-based character and visual style notes added from the two owner-supplied published videos
-- [x] Non-destructive general Kaggle model preflight script added
-- [x] HeartMuLa OSS 3B selected as the primary self-hosted nasheed model candidate; license and integration gates documented
-- [x] Dedicated non-destructive Kaggle HeartMuLa preflight script and GitHub Actions workflow added
-- [ ] HeartMuLa Bengali pronunciation / vocal-only acceptance sample reviewed
-- [ ] HeartMuLa isolated Python 3.10 + CUDA environment verified on Kaggle T4
-- [ ] Character identity workflow and image/video generation benchmarked on T4
-- [ ] End-to-end production worker connected to Google Sheets
-- [ ] First reviewed 30–60 second output completed
+- GitHub repository and source files are present.
+- GitHub Actions syntax/source validation passed on the previous revision.
+- Kaggle API status check succeeded and reported the existing notebook as `CANCEL_ACKNOWLEDGED`.
+- The current generation workflow is manual-only, validates credentials and refuses duplicate active sessions.
+- A CPU-only HeartMuLa diagnostic workflow is manual-only.
+- The legacy generic Kaggle GPU workflow is disabled to prevent bypassing the guarded generation path.
+- The previous HeartMuLa submission remained QUEUED for about 90 minutes and did not execute the worker. It produced no audio.
+- No HeartMuLa Bengali acceptance audio has yet been generated or human-reviewed.
+
+**Important:** GitHub workflow validation is not proof of Kaggle execution. HeartMuLa Bengali pronunciation, T4 inference, vocal-only output and audio quality remain unverified. The complete video pipeline is not yet production-ready.
+
+## Controlled first acceptance run
+
+1. Confirm the Kaggle notebook is terminal using **Kaggle GPU session status check**.
+2. Confirm the private credential dataset `spsbazar/kaggle-api-credentials` contains a root-level non-empty `access_token` file and remains private.
+3. Run **HeartMuLa Bengali acceptance generation** once. The workflow checks the Kaggle API secret, validates the embedded credential token, checks for duplicate sessions, detects the optional private model cache and submits one GPU worker.
+4. If Kaggle reports QUEUED, do not submit another job. Recheck status later.
+5. Once COMPLETE, run the read-only status workflow to collect the output artifact.
+6. Listen to the MP3 and review Bengali pronunciation, lyric accuracy, child-friendly vocal quality and unwanted instruments before approving the model.
+
+The first worker run needs at least 34 GiB free in `/tmp`, two visible CUDA GPUs, an isolated Python 3.10 environment and the pinned CUDA PyTorch/HeartMuLa stack. If a gate fails, the worker records a report and stops instead of continuing blindly. On first success, checkpoints are uploaded to a private Kaggle dataset for reuse.
 
 ## Creative direction
 
-- Vertical 9:16, target 30–60 seconds, Bengali by default.
-- Original Islamic children's nasheed and family stories.
-- Audio default: HeartMuLa OSS 3B, original Bengali lyrics, gentle child-friendly vocal direction, request a cappella / vocal-only / no instruments. This is a requested style, not a guaranteed model control; reject outputs that include unwanted accompaniment.
-- Visual continuity based on the owner-supplied published references: recurring South Asian Muslim father, mother and young daughter; blue/navy family wardrobe cues; cinematic realistic 3D family storytelling.
-- The supplied reference MP4s are intentionally not stored in this public repository.
+- Vertical 9:16; 30–60 seconds per final short.
+- Bengali by default; original lyrics and child-friendly Islamic/family lessons.
+- Audio target: gentle, warm, clear vocal nasheed; a cappella/no-instruments is a requested style, not a guaranteed model control.
+- Visual target: cinematic realistic 3D South Asian Muslim family storytelling, consistent characters, warm light and mobile-safe framing.
+- No imitation of existing nasheeds, melodies, singers or voice identities.
 
-## Repository layout
+## Automation status
 
-- `apps-script/Code.gs` — Google Sheets queue script.
-- `assets/` — text-only character bible, visual guide, prompt template and audio brief.
-- `kaggle/` — Kaggle GPU smoke-test worker, model preflight scripts and metadata.
-- `.github/workflows/` — validation, Kaggle worker, HeartMuLa preflight and Sheets intake workflows.
-- `docs/` — setup, security, model integration and monetization compliance notes.
+| Component | Current state |
+|---|---|
+| Google Sheets intake | Receives and validates job requests only |
+| GitHub validation | Source/config validation; not media generation |
+| Kaggle status check | Read-only status and completed-output retrieval |
+| HeartMuLa worker | Implemented; actual GPU execution and Bengali sample not yet verified |
+| Persistent model cache | Implemented in worker; first successful cache upload not yet verified |
+| Lyrics generation | Not connected |
+| Image/scene generation | Not connected |
+| Video rendering and final MP4 | Not connected |
+| End-to-end automatic production | Not ready |
 
-## Important current limitation
+Google Sheets intake currently does **not** launch audio/video generation. Do not mark a job Completed until its final audio and MP4 exist and pass human review.
 
-The Google Sheets integration currently submits and validates job requests in GitHub Actions. It does **not** yet generate lyrics, vocals/nasheed audio, images, animation or a finished MP4. The Kaggle worker is still a smoke test; HeartMuLa has been selected as the primary audio model candidate, but its Bengali output and T4 inference have not yet been tested. Do not treat the project as production-ready until the acceptance run and end-to-end QA pass.
+## Main workflows
 
-See [Google Sheets setup](docs/GOOGLE_SHEETS_SETUP.md), [Kaggle setup](docs/KAGGLE_SETUP.md), [HeartMuLa integration](docs/HEARTMULA_INTEGRATION.md), [Security](docs/SECURITY.md), and [Monetization compliance](docs/MONETIZATION_COMPLIANCE.md).
+- [HeartMuLa Bengali acceptance generation](.github/workflows/heartmula-generation.yml)
+- [Kaggle GPU session status check](.github/workflows/kaggle-status-check.yml)
+- [HeartMuLa CPU-only preflight](.github/workflows/heartmula-preflight.yml)
+- [Google Sheets intake](.github/workflows/sheet-job-intake.yml)
+
+See [Kaggle setup](docs/KAGGLE_SETUP.md), [HeartMuLa integration](docs/HEARTMULA_INTEGRATION.md), [private checkpoint cache setup](docs/HEARTMULA_PRIVATE_CACHE_SETUP.md), [Google Sheets setup](docs/GOOGLE_SHEETS_SETUP.md) and [security](docs/SECURITY.md).
