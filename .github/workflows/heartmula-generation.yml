@@ -86,17 +86,23 @@ jobs:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
           set -euo pipefail
-          FILES="$(kaggle datasets files spsbazar/kaggle-api-credentials --page-size 50 2>&1)" || {
-            echo "Required private dataset spsbazar/kaggle-api-credentials is missing or inaccessible."
-            echo "Create it privately with a root-level file named access_token before launching the GPU worker."
-            exit 1
-          }
-          printf '%s\n' "$FILES"
-          if ! printf '%s\n' "$FILES" | grep -Eiq '(^|[[:space:]/])access_token([[:space:]]|$)'; then
-            echo "The credential dataset does not expose a root-level access_token file."
+          mkdir -p /tmp/kaggle-credential-preflight
+          kaggle datasets download spsbazar/kaggle-api-credentials -p /tmp/kaggle-credential-preflight --unzip
+          TOKEN_FILE="/tmp/kaggle-credential-preflight/access_token"
+          if [ ! -s "$TOKEN_FILE" ]; then
+            echo "Private credential dataset must contain a non-empty root-level access_token file."
             exit 1
           fi
-          echo "Credential dataset preflight passed; no GPU has been launched yet."
+          CREDENTIAL_TOKEN="$(tr -d '\r\n' < "$TOKEN_FILE")"
+          if [ -z "$CREDENTIAL_TOKEN" ]; then
+            echo "The access_token file is empty."
+            exit 1
+          fi
+          echo "Credential dataset file found. Validating its token before any GPU launch."
+          KAGGLE_API_TOKEN="$CREDENTIAL_TOKEN" kaggle datasets list --mine --page 1 >/dev/null
+          unset CREDENTIAL_TOKEN
+          rm -rf /tmp/kaggle-credential-preflight
+          echo "Private credential dataset and embedded Kaggle API token validated."
 
       - name: Attach persistent model dataset when it already exists
         env:
