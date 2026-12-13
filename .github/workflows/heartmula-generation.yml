@@ -32,7 +32,8 @@ jobs:
 
       - name: Install Kaggle CLI
         run: |
-          python -m pip install --disable-pip-version-check --no-input --upgrade kaggle
+          python -m pip install --disable-pip-version-check --no-input --upgrade kaggle six
+          python -c "import six; from kaggle.api.kaggle_api_extended import KaggleApi; print('Kaggle CLI import preflight passed; six=', six.__version__)"
 
       - name: Prepare GPU Kaggle notebook
         env:
