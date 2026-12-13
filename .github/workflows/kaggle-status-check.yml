@@ -126,7 +126,7 @@ jobs:
 
       - name: Preserve status, audio, reports and logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: kaggle-status-and-heartmula-output
           path: |
