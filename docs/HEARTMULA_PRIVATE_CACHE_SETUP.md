@@ -17,10 +17,14 @@ The worker reads the token from the mounted private dataset, copies it to a temp
 ## First HeartMuLa run
 
 1. In GitHub Actions, run **Kaggle GPU session status check**. This is read-only.
-2. If the result is QUEUED or RUNNING, wait. Do not launch another GPU run.
+2. If the result is QUEUED, RUNNING or CANCEL_REQUESTED, do not submit another generation run. Recheck status later.
 3. Once the old session is terminal, run **HeartMuLa Bengali acceptance generation** manually.
-4. On the first successful setup, the worker downloads the three official checkpoints into `/tmp`, verifies the expected directory structure, publishes them as the private dataset `spsbazar/heartmula-oss-3b-checkpoints`, then generates the Bengali acceptance sample.
-5. The workflow detects the new dataset on the next manual run and attaches it as an input. Later runs read the checkpoints from `/kaggle/input/heartmula-oss-3b-checkpoints` and skip all model downloads.
+4. The generation workflow validates credentials and duplicate-session status, attaches the private cache if available, submits exactly one Kaggle worker, checks the immediate response, and exits. It does **not** wait in the Kaggle queue.
+5. Use **Kaggle GPU session status check** to inspect progress. While the kernel is QUEUED or RUNNING, the workflow only records status and does not download outputs. Once the kernel reaches COMPLETE, ERROR or CANCELLED, it attempts to download the notebook outputs and stores them as a GitHub Actions artifact.
+6. On the first successful setup, the worker downloads the three official checkpoints into `/tmp`, verifies the expected directory structure, publishes them as the private dataset `spsbazar/heartmula-oss-3b-checkpoints`, then generates the Bengali acceptance sample.
+7. The generation workflow detects the private dataset on the next manual run and attaches it as an input. Later runs read the checkpoints from `/kaggle/input/heartmula-oss-3b-checkpoints` and skip all model downloads.
+
+**Queue limitation:** Kaggle controls GPU scheduling. A kernel may remain QUEUED even when the submission workflow has succeeded. The system cannot force Kaggle to allocate a GPU. The revised workflow avoids wasting GitHub runner time on queue polling and prevents duplicate submissions while a session is QUEUED/RUNNING; it does not cancel a queued Kaggle job automatically.
 
 ## Storage and privacy
 
