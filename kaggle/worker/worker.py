@@ -232,7 +232,7 @@ try:
 
 [Outro]
 আলহামদুলিল্লাহ"""
-    tags = "a cappella,children's nasheed,vocal only,no instruments,gentle devotional song,warm clear Bengali singing"
+    tags = "acapella,children_nasheed,vocal_only,no_instruments,gentle_devotional,warm_clear_Bengali_vocals"
     with open(lyrics_path, "w", encoding="utf-8") as f:
         f.write(lyrics)
     with open(tags_path, "w", encoding="utf-8") as f:
