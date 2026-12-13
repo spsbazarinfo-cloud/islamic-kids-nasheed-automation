@@ -9,8 +9,7 @@ on:
         default: "spsbazar/islamic-kids-nasheed-automation-gpu-worker"
         type: string
 
-# Deliberately separate from the GPU-generation concurrency group.
-# This workflow only reads Kaggle status; it never pushes, stops, or restarts a kernel.
+# Read-only status/output retrieval; never pushes, stops, or restarts a kernel.
 concurrency:
   group: kaggle-status-readonly-${{ github.repository }}
   cancel-in-progress: false
@@ -20,15 +19,16 @@ permissions:
 
 jobs:
   status-check:
-    name: Read Kaggle kernel status (no GPU launch)
+    name: Read Kaggle status and collect completed output
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Validate notebook ID
         id: validate
         env:
           INPUT_NOTEBOOK_ID: ${{ inputs.notebook_id }}
         run: |
+          set -euo pipefail
           NOTEBOOK_ID="${INPUT_NOTEBOOK_ID:-spsbazar/islamic-kids-nasheed-automation-gpu-worker}"
           if [[ ! "$NOTEBOOK_ID" =~ ^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$ ]]; then
             echo "Invalid notebook_id. Expected username/notebook-slug."
@@ -46,27 +46,30 @@ jobs:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
           KERNEL_ID: ${{ steps.validate.outputs.notebook_id }}
         run: |
-          set +e
+          set -euo pipefail
           if [ -z "$KAGGLE_API_TOKEN" ]; then
             echo "KAGGLE_API_TOKEN secret is missing or empty." | tee status.txt
-            echo "state=AUTH_ERROR" >> "$GITHUB_OUTPUT"
             exit 1
           fi
 
+          set +e
           OUTPUT="$(kaggle kernels status "$KERNEL_ID" 2>&1)"
           EXIT_CODE=$?
+          set -e
           printf '%s\n' "$OUTPUT" | tee status.txt
           echo "cli_exit_code=$EXIT_CODE" >> "$GITHUB_OUTPUT"
 
           UPPER="$(printf '%s' "$OUTPUT" | tr '[:lower:]' '[:upper:]')"
-          if [[ "$UPPER" == *"QUEUED"* ]]; then
+          if [[ "$UPPER" == *"CANCEL_REQUESTED"* ]]; then
+            STATE="CANCEL_REQUESTED"
+          elif [[ "$UPPER" == *"CANCEL_ACKNOWLEDGED"* || "$UPPER" == *"CANCEL"* ]]; then
+            STATE="CANCELLED"
+          elif [[ "$UPPER" == *"QUEUED"* ]]; then
             STATE="QUEUED"
           elif [[ "$UPPER" == *"RUNNING"* ]]; then
             STATE="RUNNING"
           elif [[ "$UPPER" == *"COMPLETE"* ]]; then
             STATE="COMPLETE"
-          elif [[ "$UPPER" == *"CANCEL"* ]]; then
-            STATE="CANCELLED"
           elif [[ "$UPPER" == *"ERROR"* ]]; then
             STATE="ERROR"
           elif [ "$EXIT_CODE" -ne 0 ]; then
@@ -84,22 +87,42 @@ jobs:
             echo "- Kaggle CLI exit code: $EXIT_CODE"
             echo
             echo 'Raw Kaggle response:'
-            echo '```text'
+            echo ' ```text'
             printf '%s\n' "$OUTPUT"
             echo '```'
             echo
-            echo "This workflow did not push, stop, restart, or download output from the Kaggle kernel."
+            echo "This workflow did not push, stop, or restart the Kaggle kernel."
           } >> "$GITHUB_STEP_SUMMARY"
 
-          if [ "$STATE" = "QUERY_ERROR" ] || [ "$STATE" = "AUTH_ERROR" ]; then
+          if [ "$STATE" = "QUERY_ERROR" ] || [ "$STATE" = "UNKNOWN" ]; then
             exit 1
           fi
 
-      - name: Save status report
+      - name: Download output only after Kaggle reaches a terminal state
+        if: steps.status.outputs.state == 'COMPLETE' || steps.status.outputs.state == 'ERROR' || steps.status.outputs.state == 'CANCELLED'
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          KERNEL_ID: ${{ steps.validate.outputs.notebook_id }}
+        run: |
+          set +e
+          mkdir -p kaggle-output
+          kaggle kernels output "$KERNEL_ID" -p kaggle-output 2>&1 | tee kaggle-output-download.log
+          DOWNLOAD_EXIT=${PIPESTATUS[0]}
+          set -e
+          echo "Output download exit code: $DOWNLOAD_EXIT"
+          find kaggle-output -maxdepth 3 -type f -printf '%p (%s bytes)\n' || true
+          if [ "$DOWNLOAD_EXIT" -ne 0 ]; then
+            echo "Kaggle output download was unavailable; status/log report is still preserved."
+          fi
+
+      - name: Preserve status, audio, reports and logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: kaggle-readonly-status
-          path: status.txt
-          if-no-files-found: ignore
+          name: kaggle-status-and-heartmula-output
+          path: |
+            status.txt
+            kaggle-output/
+            kaggle-output-download.log
+          if-no-files-found: warn
           retention-days: 7
