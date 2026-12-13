@@ -163,7 +163,7 @@ jobs:
 
       - name: Preserve submission status
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: heartmula-submission-status
           path: kaggle-submit-status.txt
