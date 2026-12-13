@@ -184,7 +184,7 @@ try:
         if not os.path.isfile(CREDENTIALS_INPUT):
             raise RuntimeError(
                 "Private Kaggle credentials dataset is missing. Create spsbazar/kaggle-api-credentials "
-                "with an access_token file at its root, then rerun this workflow."
+                "with an access_token.txt file at its root, then rerun this workflow."
             )
         os.makedirs("/tmp/kaggle-config", exist_ok=True)
         shutil.copy2(CREDENTIALS_INPUT, "/tmp/kaggle-config/access_token")
