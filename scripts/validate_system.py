@@ -1,0 +1,90 @@
+"""Repository-level safety and readiness checks for the staged media pipeline."""
+from pathlib import Path
+import sys
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+WORKFLOWS = ROOT / ".github" / "workflows"
+
+def load_workflow(name):
+    path = WORKFLOWS / name
+    if not path.is_file():
+        raise AssertionError(f"Missing workflow: {path}")
+    data = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+    if not isinstance(data, dict):
+        raise AssertionError(f"Invalid YAML mapping: {name}")
+    return data
+
+def require(condition, message):
+    if not condition:
+        raise AssertionError(message)
+
+def main():
+    generation = load_workflow("heartmula-generation.yml")
+    status = load_workflow("kaggle-status-check.yml")
+    preflight = load_workflow("heartmula-preflight.yml")
+    legacy = load_workflow("kaggle-worker.yml")
+    intake = load_workflow("sheet-job-intake.yml")
+
+    # No workflow that can submit a Kaggle kernel may start from a normal push.
+    for name, workflow in (
+        ("generation", generation),
+        ("preflight", preflight),
+        ("legacy worker", legacy),
+    ):
+        triggers = workflow.get("on", {})
+        require(isinstance(triggers, dict), f"{name}: expected explicit workflow triggers")
+        require("push" not in triggers and "pull_request" not in triggers,
+                f"{name}: Kaggle workflow must not start from push/PR")
+
+    require("workflow_dispatch" in generation.get("on", {}),
+            "Generation must remain manually launched")
+    require("workflow_dispatch" in status.get("on", {}),
+            "Status check must remain manually launched")
+    require("workflow_dispatch" in preflight.get("on", {}),
+            "Preflight must remain manually launched")
+
+    gen_text = (WORKFLOWS / "heartmula-generation.yml").read_text(encoding="utf-8")
+    status_text = (WORKFLOWS / "kaggle-status-check.yml").read_text(encoding="utf-8")
+    preflight_text = (WORKFLOWS / "heartmula-preflight.yml").read_text(encoding="utf-8")
+    worker_text = (ROOT / "kaggle" / "worker" / "worker.py").read_text(encoding="utf-8")
+    readme_text = (ROOT / "README.md").read_text(encoding="utf-8")
+
+    for needle in ("kaggle kernels status", "QUEUED", "RUNNING",
+                   "CANCEL_REQUESTED", "kaggle kernels push",
+                   "kaggle-api-credentials", "access_token"):
+        require(needle in gen_text, f"Generation safety gate missing: {needle}")
+
+    require("kaggle kernels push" not in status_text,
+            "Read-only status workflow must never push a Kaggle kernel")
+    require("kaggle kernels output" in status_text,
+            "Status workflow must collect output after terminal status")
+    require("push:" not in preflight_text,
+            "Preflight must not have a push trigger")
+
+    require(legacy.get("jobs", {}).get("deprecated", {}).get("if") == "${{ false }}",
+            "Legacy generic worker must stay disabled")
+
+    for needle in ("device_count() < 2", "free < 34 * 1024**3",
+                   "uv", "3.10", "audio_generated_pending_human_listening_review",
+                   "heartmula_bengali_acceptance.mp3", "heartmula-oss-3b-checkpoints"):
+        require(needle in worker_text, f"Worker acceptance gate missing: {needle}")
+
+    intake_text = (WORKFLOWS / "sheet-job-intake.yml").read_text(encoding="utf-8")
+    require("does not generate" in intake_text.lower(),
+            "Google Sheets intake must not claim to generate media")
+    require("not yet" in readme_text.lower() and "not ready" in readme_text.lower(),
+            "README must disclose the unverified / incomplete production state")
+
+    print("SYSTEM_VALIDATION=PASS")
+    print("Kaggle submission workflows are manual-only.")
+    print("Legacy duplicate worker is disabled.")
+    print("Status workflow is read-only and collects terminal outputs.")
+    print("Worker safety gates and non-production disclosure are present.")
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as exc:
+        print(f"SYSTEM_VALIDATION=FAIL: {exc}", file=sys.stderr)
+        raise
