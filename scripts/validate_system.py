@@ -59,6 +59,8 @@ def main():
             "Read-only status workflow must never push a Kaggle kernel")
     require("kaggle kernels output" in status_text,
             "Status workflow must collect output after terminal status")
+    require('no non-empty MP3 was retrieved' in status_text,
+            "Status workflow must reject COMPLETE without a real audio file")
     require("push:" not in preflight_text,
             "Preflight must not have a push trigger")
 
