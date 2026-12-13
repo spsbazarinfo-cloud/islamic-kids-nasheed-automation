@@ -1,7 +1,7 @@
 name: HeartMuLa Bengali acceptance generation
 
 on:
-  # Manual only: model-cache setup must be confirmed before any GPU session.
+  # Manual only: a GPU run is submitted only after all credential and duplicate-session checks pass.
   workflow_dispatch:
     inputs:
       notebook_id:
@@ -20,7 +20,7 @@ permissions:
 jobs:
   heartmula-acceptance:
     runs-on: ubuntu-latest
-    timeout-minutes: 100
+    timeout-minutes: 20
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -32,20 +32,22 @@ jobs:
 
       - name: Install Kaggle CLI
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install --upgrade kaggle six
+          python -m pip install --disable-pip-version-check --no-input --upgrade kaggle
 
       - name: Prepare GPU Kaggle notebook
         env:
           INPUT_NOTEBOOK_ID: ${{ inputs.notebook_id }}
         run: |
+          set -euo pipefail
+          NOTEBOOK_ID="${INPUT_NOTEBOOK_ID:-spsbazar/islamic-kids-nasheed-automation-gpu-worker}"
+          if [[ ! "$NOTEBOOK_ID" =~ ^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$ ]]; then
+            echo "Invalid notebook_id. Expected username/notebook-slug."
+            exit 1
+          fi
+          export NOTEBOOK_ID
           python - <<'PY'
           import json, os
-          notebook_id = (os.environ.get("INPUT_NOTEBOOK_ID") or "").strip()
-          if not notebook_id:
-              notebook_id = "spsbazar/islamic-kids-nasheed-automation-gpu-worker"
-          if notebook_id.count("/") != 1 or any(ch.isspace() for ch in notebook_id):
-              raise SystemExit("notebook_id must look like username/notebook-slug")
+          notebook_id = os.environ["NOTEBOOK_ID"]
           _, slug = notebook_id.split("/", 1)
           metadata = {
               "id": notebook_id,
@@ -60,14 +62,16 @@ jobs:
           }
           with open("kaggle/worker/kernel-metadata.json", "w", encoding="utf-8") as f:
               json.dump(metadata, f, indent=2)
-          print("Prepared one-shot GPU acceptance run for", notebook_id)
+          print("Prepared one-shot GPU worker for", notebook_id)
           PY
+          echo "notebook_id=$NOTEBOOK_ID" >> "$GITHUB_OUTPUT"
 
       - name: Refuse duplicate Kaggle GPU sessions
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
           KERNEL_ID: ${{ inputs.notebook_id || 'spsbazar/islamic-kids-nasheed-automation-gpu-worker' }}
         run: |
+          set -euo pipefail
           if [ -z "$KAGGLE_API_TOKEN" ]; then
             echo "KAGGLE_API_TOKEN secret is missing or empty."
             exit 1
@@ -75,8 +79,8 @@ jobs:
           STATUS="$(kaggle kernels status "$KERNEL_ID" 2>&1 || true)"
           echo "Existing Kaggle kernel status: $STATUS"
           case "$STATUS" in
-            *QUEUED*|*RUNNING*)
-              echo "A Kaggle session is already queued or running. Refusing to submit a duplicate."
+            *QUEUED*|*RUNNING*|*CANCEL_REQUESTED*)
+              echo "A Kaggle session is queued, running, or cancelling. Refusing duplicate submission."
               exit 1
               ;;
           esac
@@ -87,6 +91,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/kaggle-credential-preflight
+          trap 'rm -rf /tmp/kaggle-credential-preflight' EXIT
           kaggle datasets download spsbazar/kaggle-api-credentials -p /tmp/kaggle-credential-preflight --unzip
           TOKEN_FILE="/tmp/kaggle-credential-preflight/access_token"
           if [ ! -s "$TOKEN_FILE" ]; then
@@ -98,16 +103,16 @@ jobs:
             echo "The access_token file is empty."
             exit 1
           fi
-          echo "Credential dataset file found. Validating its token before any GPU launch."
+          echo "Validating embedded Kaggle token before GPU submission."
           KAGGLE_API_TOKEN="$CREDENTIAL_TOKEN" kaggle datasets list --mine --page 1 >/dev/null
           unset CREDENTIAL_TOKEN
-          rm -rf /tmp/kaggle-credential-preflight
-          echo "Private credential dataset and embedded Kaggle API token validated."
+          echo "Credential dataset and embedded API token validated."
 
       - name: Attach persistent model dataset when it already exists
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
+          set -euo pipefail
           if kaggle datasets files spsbazar/heartmula-oss-3b-checkpoints >/dev/null 2>&1; then
             CACHE_EXISTS=true
           else
@@ -127,73 +132,40 @@ jobs:
           print("Attached Kaggle inputs:", ", ".join(sources))
           PY
 
-      - name: Push one-shot HeartMuLa GPU worker
-        env:
-          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
-        run: |
-          kaggle kernels push -p kaggle/worker --timeout 5400
-          echo "Kaggle accepted the one-shot HeartMuLa GPU acceptance worker."
-
-      - name: Wait for generation and collect outputs
-        id: kaggle_run
-        continue-on-error: true
+      - name: Submit one HeartMuLa GPU worker to Kaggle
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
           KERNEL_ID: ${{ inputs.notebook_id || 'spsbazar/islamic-kids-nasheed-automation-gpu-worker' }}
         run: |
-          mkdir -p /tmp/heartmula-output
-          RESULT="unknown"
-          for attempt in $(seq 1 180); do
-            STATUS="$(kaggle kernels status "$KERNEL_ID" 2>&1 || true)"
-            echo "Poll $attempt/180: $STATUS"
-            case "$STATUS" in
-              *COMPLETE*)
-                RESULT="complete"
-                break
-                ;;
-              *ERROR*|*CANCEL*)
-                RESULT="failed"
-                echo "Kaggle kernel ended unsuccessfully."
-                break
-                ;;
-              *QUEUED*|*RUNNING*)
-                ;;
-              *)
-                echo "Kaggle returned an unrecognized status; continuing."
-                ;;
-            esac
-            sleep 30
-          done
+          set -euo pipefail
+          kaggle kernels push -p kaggle/worker --timeout 5400
+          echo "Kaggle accepted the worker submission request."
+          {
+            echo "## HeartMuLa worker submitted"
+            echo
+            echo "- Notebook: $KERNEL_ID"
+            echo "- Submission: accepted by Kaggle CLI"
+            echo "- This workflow does not wait in the Kaggle queue."
+            echo "- Use **Kaggle GPU session status check** to inspect QUEUED/RUNNING/COMPLETE and download output after completion."
+            echo
+            echo "A successful submission is not proof that generation or audio quality succeeded."
+          } >> "$GITHUB_STEP_SUMMARY"
+          sleep 8
+          STATUS="$(kaggle kernels status "$KERNEL_ID" 2>&1 || true)"
+          echo "Immediate Kaggle status: $STATUS"
+          echo "$STATUS" > kaggle-submit-status.txt
+          case "$STATUS" in
+            *ERROR*|*CANCEL_ACKNOWLEDGED*)
+              echo "Kaggle reported a terminal failure/cancellation immediately after submission."
+              exit 1
+              ;;
+          esac
 
-          echo "KAGGLE_RESULT=$RESULT" | tee /tmp/heartmula-output/kaggle-status.txt
-          kaggle kernels output "$KERNEL_ID" -p /tmp/heartmula-output 2>&1 | tee /tmp/heartmula-output/kaggle-output-download.log || true
-
-          echo "Collected files:"
-          find /tmp/heartmula-output -maxdepth 2 -type f -printf '%p (%s bytes)\n' || true
-
-          if [ -f /tmp/heartmula-output/heartmula_acceptance_report.json ]; then
-            echo "===== HeartMuLa acceptance report ====="
-            cat /tmp/heartmula-output/heartmula_acceptance_report.json
-          fi
-
-          if [ "$RESULT" = "complete" ] && [ -f /tmp/heartmula-output/heartmula_acceptance_report.json ]; then
-            exit 0
-          fi
-          echo "Kaggle did not complete the acceptance run (result=$RESULT)."
-          echo "Worker has a 5400-second execution cap; do not start another GPU session until status is terminal."
-          exit 1
-
-      - name: Preserve audio, logs and report
+      - name: Preserve submission status
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: heartmula-bengali-acceptance
-          path: /tmp/heartmula-output/
-          if-no-files-found: warn
+          name: heartmula-submission-status
+          path: kaggle-submit-status.txt
+          if-no-files-found: ignore
           retention-days: 7
-
-      - name: Fail workflow if acceptance run failed
-        if: steps.kaggle_run.outcome == 'failure'
-        run: |
-          echo "HeartMuLa acceptance run failed. Inspect the artifact report and install log."
-          exit 1
