@@ -1,12 +1,7 @@
 name: HeartMuLa Kaggle preflight
 
+# Manual-only diagnostic. A push must never start a Kaggle notebook.
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/heartmula-preflight.yml"
-      - "kaggle/worker/heartmula_preflight.py"
-      - "kaggle/worker/heartmula_nfs_probe.py"
   workflow_dispatch:
     inputs:
       notebook_id:
@@ -37,24 +32,28 @@ jobs:
 
       - name: Install Kaggle CLI
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install --upgrade kaggle six
+          python -m pip install --disable-pip-version-check --no-input --upgrade kaggle six
 
       - name: Prepare Kaggle notebook metadata
         env:
           INPUT_NOTEBOOK_ID: ${{ inputs.notebook_id }}
         run: |
+          set -euo pipefail
+          NOTEBOOK_ID="${INPUT_NOTEBOOK_ID:-spsbazar/islamic-kids-nasheed-automation-gpu-worker}"
+          if [[ ! "$NOTEBOOK_ID" =~ ^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$ ]]; then
+            echo "Invalid notebook_id. Expected username/notebook-slug."
+            exit 1
+          fi
+          export NOTEBOOK_ID
           python - <<'PY'
           import json, os
-          notebook_id = (os.environ.get("INPUT_NOTEBOOK_ID") or "").strip()
-          if not notebook_id:
-              notebook_id = "spsbazar/islamic-kids-nasheed-automation-gpu-worker"
-          if notebook_id.count("/") != 1 or any(ch.isspace() for ch in notebook_id):
-              raise SystemExit("notebook_id must look like username/notebook-slug")
+          from pathlib import Path
+          notebook_id = os.environ["NOTEBOOK_ID"]
           _, slug = notebook_id.split("/", 1)
+          worker = Path("kaggle/worker")
           metadata = {
               "id": notebook_id,
-              "title": slug,
+              "title": slug + "-preflight",
               "code_file": "heartmula_preflight_bundle.py",
               "language": "python",
               "kernel_type": "script",
@@ -62,13 +61,7 @@ jobs:
               "enable_gpu": False,
               "enable_internet": True
           }
-          with open("kaggle/worker/kernel-metadata.json", "w", encoding="utf-8") as f:
-              json.dump(metadata, f, indent=2)
-
-          # Kaggle script kernels upload only the declared code_file. Bundle the
-          # helper into that one script and materialize it at runtime.
-          from pathlib import Path
-          worker = Path("kaggle/worker")
+          (worker / "kernel-metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
           preflight = (worker / "heartmula_preflight.py").read_text(encoding="utf-8")
           helper = (worker / "heartmula_nfs_probe.py").read_text(encoding="utf-8")
           wrapper = (
@@ -79,14 +72,15 @@ jobs:
               "{'__name__': '__main__', '__file__': '/kaggle/working/heartmula_preflight.py'})\n"
           )
           (worker / "heartmula_preflight_bundle.py").write_text(wrapper, encoding="utf-8")
-          print("Prepared bundled Kaggle preflight for", notebook_id)
+          print("Prepared CPU-only diagnostic for", notebook_id)
           PY
 
-      - name: Check existing Kaggle kernel state
+      - name: Refuse duplicate Kaggle sessions
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
           KERNEL_ID: ${{ inputs.notebook_id || 'spsbazar/islamic-kids-nasheed-automation-gpu-worker' }}
         run: |
+          set -euo pipefail
           if [ -z "$KAGGLE_API_TOKEN" ]; then
             echo "KAGGLE_API_TOKEN secret is missing or empty."
             exit 1
@@ -94,94 +88,24 @@ jobs:
           STATUS="$(kaggle kernels status "$KERNEL_ID" 2>&1 || true)"
           echo "Existing Kaggle kernel status: $STATUS"
           case "$STATUS" in
-            *QUEUED*|*RUNNING*)
-              echo "A Kaggle session is already queued or running. Refusing to submit a duplicate."
+            *QUEUED*|*RUNNING*|*CANCEL_REQUESTED*)
+              echo "A Kaggle session is active or cancelling. Refusing diagnostic submission."
               exit 1
               ;;
           esac
 
-      - name: Push non-destructive preflight to Kaggle
+      - name: Push CPU-only preflight
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
-          KERNEL_ID: ${{ inputs.notebook_id || 'spsbazar/islamic-kids-nasheed-automation-gpu-worker' }}
         run: |
+          set -euo pipefail
           kaggle kernels push -p kaggle/worker
-          echo "Kaggle accepted the HeartMuLa preflight upload."
+          echo "Kaggle accepted the CPU-only preflight. No GPU is requested."
 
-      - name: Wait for Kaggle run and collect diagnostics
-        id: kaggle_run
-        continue-on-error: true
-        env:
-          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
-          KERNEL_ID: ${{ inputs.notebook_id || 'spsbazar/islamic-kids-nasheed-automation-gpu-worker' }}
+      - name: Preserve diagnostic instructions
         run: |
-          mkdir -p /tmp/heartmula-output
-          RESULT="unknown"
-          QUEUED_COUNT=0
-          for attempt in $(seq 1 45); do
-            STATUS="$(kaggle kernels status "$KERNEL_ID" 2>&1 || true)"
-            echo "Poll $attempt/45: $STATUS"
-            case "$STATUS" in
-              *COMPLETE*)
-                RESULT="complete"
-                break
-                ;;
-              *ERROR*|*CANCEL*)
-                RESULT="failed"
-                echo "Kaggle kernel ended unsuccessfully; attempting to retrieve any saved output."
-                break
-                ;;
-              *QUEUED*)
-                QUEUED_COUNT=$((QUEUED_COUNT + 1))
-                if [ "$QUEUED_COUNT" -ge 5 ]; then
-                  RESULT="queued_timeout"
-                  echo "Kaggle kept this CPU-only preflight queued for five polls; stopping instead of waiting indefinitely."
-                  break
-                fi
-                ;;
-              *RUNNING*)
-                QUEUED_COUNT=0
-                ;;
-              *)
-                echo "Kaggle returned an unrecognized status; continuing briefly."
-                ;;
-            esac
-            sleep 20
-          done
-
-          echo "KAGGLE_RESULT=$RESULT" | tee /tmp/heartmula-output/kaggle-status.txt
-          echo "Attempting Kaggle output retrieval..."
-          kaggle kernels output "$KERNEL_ID" -p /tmp/heartmula-output 2>&1 | tee /tmp/heartmula-output/kaggle-output-download.log || true
-
-          echo "Downloaded diagnostic files:"
-          find /tmp/heartmula-output -maxdepth 3 -type f -printf '%p (%s bytes)\n' || true
-
-          if [ -f /tmp/heartmula-output/heartmula_preflight_report.json ]; then
-            echo "===== HeartMuLa preflight report ====="
-            cat /tmp/heartmula-output/heartmula_preflight_report.json
-          fi
-          if [ -f /tmp/heartmula-output/heartmula_preflight_traceback.txt ]; then
-            echo "===== Python traceback ====="
-            cat /tmp/heartmula-output/heartmula_preflight_traceback.txt
-          fi
-
-          if [ "$RESULT" = "complete" ] && [ -f /tmp/heartmula-output/heartmula_preflight_report.json ]; then
-            exit 0
-          fi
-          echo "Kaggle run did not produce a complete preflight report (result=$RESULT)."
-          exit 1
-
-      - name: Preserve HeartMuLa diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: heartmula-preflight-diagnostics
-          path: /tmp/heartmula-output/
-          if-no-files-found: warn
-          retention-days: 7
-
-      - name: Fail workflow when Kaggle preflight failed
-        if: steps.kaggle_run.outcome == 'failure'
-        run: |
-          echo "Kaggle preflight failed. Download the heartmula-preflight-diagnostics artifact for the saved report/traceback."
-          exit 1
+          {
+            echo "## CPU-only HeartMuLa diagnostic submitted"
+            echo
+            echo "Check Kaggle status with the read-only status workflow. This diagnostic does not download model weights or generate audio."
+          } >> "$GITHUB_STEP_SUMMARY"
