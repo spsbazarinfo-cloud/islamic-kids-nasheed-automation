@@ -114,6 +114,15 @@ jobs:
           if [ "$DOWNLOAD_EXIT" -ne 0 ]; then
             echo "Kaggle output download was unavailable; status/log report is still preserved."
           fi
+          if [ "${{ steps.status.outputs.state }}" = "COMPLETE" ]; then
+            if ! find kaggle-output -type f -name "*.mp3" -size +10k -print -quit | grep -q .; then
+              echo "Kaggle reported COMPLETE but no non-empty MP3 was retrieved. Do not treat this as a successful audio generation."
+              exit 1
+            fi
+            if ! find kaggle-output -type f -name "*report*.json" -size +20c -print -quit | grep -q .; then
+              echo "Warning: MP3 exists but no JSON report was retrieved; audio still requires manual review."
+            fi
+          fi
 
       - name: Preserve status, audio, reports and logs
         if: always()
