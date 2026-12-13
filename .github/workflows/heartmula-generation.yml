@@ -94,7 +94,7 @@ jobs:
           mkdir -p /tmp/kaggle-credential-preflight
           trap 'rm -rf /tmp/kaggle-credential-preflight' EXIT
           kaggle datasets download spsbazar/kaggle-api-credentials -p /tmp/kaggle-credential-preflight --unzip
-          TOKEN_FILE="/tmp/kaggle-credential-preflight/access_token"
+          TOKEN_FILE="/tmp/kaggle-credential-preflight/access_token.txt"
           if [ ! -s "$TOKEN_FILE" ]; then
             echo "Private credential dataset must contain a non-empty root-level access_token file."
             exit 1
