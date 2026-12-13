@@ -39,7 +39,7 @@ jobs:
           mkdir -p job-intake
           printf '%s' "$PAYLOAD" > job-intake/request.json
       - name: Upload request artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: sheet-job-${{ github.event.client_payload.job_id }}
           path: job-intake/request.json
