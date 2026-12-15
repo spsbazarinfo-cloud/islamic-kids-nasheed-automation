@@ -115,9 +115,11 @@ try:
         timeout=600, label="Install isolated Python 3.10")
     if os.path.isdir(ENV_DIR):
         shutil.rmtree(ENV_DIR)
-    run([sys.executable, "-m", "uv", "venv", "--python", "3.10", ENV_DIR],
-        timeout=180, label="Create isolated venv")
+    run([sys.executable, "-m", "uv", "venv", "--python", "3.10", "--seed", ENV_DIR],
+        timeout=240, label="Create isolated venv with pip")
     py = os.path.join(ENV_DIR, "bin", "python")
+    run([py, "-m", "pip", "--version"], timeout=60,
+        label="Verify isolated pip is available")
     pip_env = os.environ.copy()
     pip_env.update({
         "PIP_DISABLE_PIP_VERSION_CHECK": "1",
