@@ -6,9 +6,9 @@ Google Sheets is the single source of truth. Kaggle is the GPU media worker. Git
 A nasheed is eligible for production only when its row in Nasheed Library has a unique Nasheed ID, original complete lyrics, a topic/core lesson, a non-duplicate exact-lyrics SHA-256, and Approval Status = Approved. Never auto-approve generated lyrics. Human approval is required.
 
 ## Daily target: two approved nasheeds
-The planned Bangladesh-time schedule is 08:00 and 20:00 (Asia/Dhaka), one approved nasheed per run, maximum two per local calendar day. If no approved row is available, skip the run; do not invent a nasheed or reuse a completed row. If a run fails, retry the same Nasheed ID idempotently.
+The planned Bangladesh-time schedule is 08:00 and 20:00 (Asia/Dhaka), one new nasheed per run, maximum two automatically initiated nasheeds per local calendar day. Each successful end-to-end job is automatically published to the connected, enabled platforms when global Auto Publish is enabled. If no eligible topic/job is available, skip the slot; do not reuse a completed Nasheed ID. If a run fails, retry the same Nasheed ID idempotently. Manual bot jobs are available at any time and are tracked separately from the two-job automatic daily quota.
 
-The Apps Script contains the database schema, exact-lyrics duplicate check, approved-only dispatch, daily cap logic and a scheduler safety gate. The scheduler is intentionally not enabled yet: the current GitHub sheet-job-intake workflow only validates and stores a request artifact. It does not start HeartMuLa or a production video model. Enable time triggers only after the full production workflow is connected and acceptance-tested.
+The Apps Script contains the database schema, exact-lyrics duplicate check, approved-only dispatch, daily cap logic and a scheduler safety gate. The scheduler is intentionally not enabled yet: the current GitHub sheet-job-intake workflow only validates and stores a request artifact. It does not start HeartMuLa or a production video model. Enable time triggers and automatic publishing only after the complete media pipeline, platform OAuth/API connections, bot authorization and end-to-end publish tests are connected and acceptance-tested.
 
 ## Google Sheets tabs
 ### Nasheed Library
@@ -32,7 +32,32 @@ Repository, timezone, daily target, schedule and rollout status.
 6. Final edit: GitHub Actions combines scene clips and the complete MP3, synchronizes timing, applies approved branding/subtitles and validates a vertical master.
 7. Platform exports: render separate files from the master using per-platform profiles. Each export must pass FFprobe checks and its own aspect-ratio, duration, resolution, audio and safe-area rules.
 8. Metadata and review: create separate title/caption/hashtags for all four platforms. Place outputs and metadata in Review. Human approval is required before publishing.
-9. Backup and status: create one GitHub Release per Nasheed ID, save artifact/release URLs and update the corresponding Sheet rows.
+9. Publish and backup: when Auto Publish is enabled, publish the completed platform-specific exports through the connected official APIs, save each platform's post URL and status, create one GitHub Release per Nasheed ID, and update the corresponding Sheet rows.
+
+## Telegram bot control panel
+
+Telegram Bot is the anytime manual control surface, while Google Sheets remains the source of truth and GitHub Actions/Kaggle remain the execution engine. The bot must not generate media locally or keep its own separate job database.
+
+### Required bot buttons/actions
+- **Create Now**: request a new original nasheed at any time; create a unique Nasheed ID and enqueue the job.
+- **Preview**: show lyrics, audio/video preview links, platform metadata and current job status.
+- **Approve**: approve the content or an individual stage when approval is required by the configured policy.
+- **Publish Now**: publish an already completed and validated item immediately to the selected connected platforms.
+- **Schedule**: select a future Bangladesh-local date/time and platform targets; persist the schedule in Sheets and queue the publish action.
+- **Regenerate**: regenerate the selected stage (lyrics, audio, storyboard/stills, video scene or final render) under the same Nasheed ID, incrementing a revision and preserving prior accepted artifacts. Do not silently regenerate or overwrite a published version.
+- **Cancel**: cancel a queued job or scheduled publish; running GPU work is cancelled only through a safe worker stop path.
+- **Status / Retry**: show per-stage state, last error and retry only the failed stage when its inputs remain valid.
+
+### Publishing and scheduling rules
+- Automatic production target: two new nasheeds daily at 08:00 and 20:00 Asia/Dhaka; successful jobs publish automatically when Auto Publish is enabled.
+- Manual Create Now jobs can be requested at any time and do not consume an automatic daily slot.
+- Publish Now is an explicit immediate action. Schedule stores a UTC timestamp plus the selected Asia/Dhaka local time and timezone.
+- A global Auto Publish setting and per-platform enable switches are required. They remain OFF until each platform's official API/OAuth connection, scopes, quota and a test post are verified.
+- Telegram user/chat IDs must be allow-listed. Bot tokens and platform OAuth tokens live only in GitHub Secrets or a dedicated secret store, never in Sheets, source code, artifacts or chat messages.
+- Use an idempotency key per Nasheed ID + revision + platform + publish action. Persist a publishing receipt before retrying so a timeout cannot create duplicate posts.
+- Regenerate creates a new revision. If a prior revision has already been published, never replace or repost it without an explicit Publish Now or Schedule action.
+- Keep per-platform title, caption/description, hashtags and CTA separate. Save the resulting public post URL and timestamp for each platform.
+- If an API rejects a post, retain the rendered asset and mark only that platform as failed; do not repeat successful platform posts.
 
 ## Platform output policy
 The master is the highest-quality source. Produce separate platform files rather than assuming one encoded file is optimal everywhere. Initial compatible export targets for all four platforms are vertical 9:16, MP4 H.264/AAC, 1080×1920, 30 fps. Re-check platform limits before enabling direct publishing. Captions, descriptions, hashtag count, CTA and title fields remain separate.
@@ -44,7 +69,7 @@ The master is the highest-quality source. Produce separate platform files rather
 - Keep credentials in GitHub Secrets / Apps Script Properties, never in the Sheet or repository.
 - Kaggle temporary cache is not durable. Reuse the private checkpoint Dataset; do not assume /tmp persists across sessions.
 - Stop Kaggle sessions after successful output transfer and report collection.
-- Do not publish automatically in the initial release. Review the actual video and metadata first.
+- Automatic publishing remains disabled until official platform connections, bot allow-listing, idempotency and end-to-end test posts pass. After activation, scheduled jobs may auto-publish; manual Publish Now and Schedule remain explicit bot actions.
 - Mark Completed only after all required platform exports, metadata, backup links and human review are recorded.
 
 ## Go-live acceptance checklist
@@ -58,5 +83,7 @@ The master is the highest-quality source. Produce separate platform files rather
 - [ ] Separate metadata saved for all four platforms.
 - [ ] GitHub Release backup and Sheet status updates work.
 - [ ] Failure/retry and Kaggle shutdown paths are tested.
+- [ ] Telegram bot allow-list, Create Now, Preview, Publish Now, Schedule, Regenerate, Cancel and Status actions are tested.
+- [ ] Automatic publishing succeeds on connected platforms with duplicate-post protection; per-platform failures do not repeat successful posts.
 
 Current implementation status: the Apps Script database/approval/dispatch foundation has been expanded. The current intake workflow remains validation-only, and production scene-generation, full automated render fan-out, Sheet status callback and daily triggers are not yet live. Do not treat this project as a fully automated daily publisher until every go-live check above passes.
