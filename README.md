@@ -18,7 +18,7 @@ A staged automation project for original Bengali Islamic children's nasheeds and
 - Minimum: **30 seconds**.
 - Standard target: **40–45 seconds** (default target **42 seconds**).
 - Maximum: **50 seconds**.
-- Final MP4 outside 30–50 seconds must fail the duration acceptance check; do not silently trim a lyric or pad a video.
+- Google Sheets intake accepts only 30–50 seconds (default 42 seconds when omitted).\n- Run `python scripts/validate_rendered_short.py path/to/final.mp4` after rendering; FFprobe checks MP4 container, 30–50 second duration, vertical 9:16 video and an audio stream. Out-of-range or malformed exports fail; do not silently trim a lyric or pad a video.\n- Track the first 10–15 published videos in `analytics/shorts-performance-template.csv`.
 - Build the edit around the complete nasheed phrase and natural musical ending. Approximately five scenes of around eight seconds each is a planning guide, not a rigid rule.
 - Keep vertical 9:16, 30 fps. Use a fast, clear opening and a gentle visual/musical resolution.
 - These are the project's production settings, not a claim that one duration is universally best. Review retention and completion analytics after publishing and adjust only with evidence.
