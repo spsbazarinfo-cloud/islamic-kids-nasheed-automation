@@ -191,6 +191,7 @@ jobs:
           name: heartmula-bengali-acceptance-output
           path: |
             kaggle-output/
+            kaggle-diagnostics/
             audio-probe.json
           if-no-files-found: warn
           retention-days: 30
@@ -205,5 +206,6 @@ jobs:
             echo "- GitHub waited for terminal status and downloaded output only after COMPLETE."
             echo "- MP3 structure/duration and worker report are validated before acceptance."
             echo "- Human listening review is still mandatory; structural validation is not a quality approval."
-            echo "- On Kaggle failure, status and any downloadable worker output are preserved as diagnostics."\n            echo "- On timeout, this workflow does not stop or restart the Kaggle kernel."
+            echo "- On Kaggle failure, status and any downloadable worker output are preserved as diagnostics."
+            echo "- On timeout, this workflow does not stop or restart the Kaggle kernel."
           } >> "$GITHUB_STEP_SUMMARY"
