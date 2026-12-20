@@ -52,10 +52,17 @@ The combined scene duration must cover the entire audio. The renderer will not l
 ## Current implementation status
 
 - Video acceptance test: a test clip was generated in the earlier isolated Kaggle video test; this confirms that the experimental video worker produced a clip, not that production-quality reference-consistent scenes are ready.
-- Separate audio generation: HeartMuLa worker and acceptance workflow exist, but the audio acceptance sample has not yet been generated and listened to. Audio test status: PENDING.
+- Separate audio generation: HeartMuLa worker and acceptance workflow exist. A Bengali acceptance MP3 was generated, technically validated and listened to by the owner; feedback was usable, with vocal clarity still improvable. Per-track listening approval remains required.
 - Final render/mux: implemented and contract-validated in GitHub Actions.
 - Scene planning and reference asset/bible: documented.
 - Production image/video generation and its artifact upload: **not yet connected**. The old 256x256 text-to-video test is not suitable.
 - Full end-to-end MP4: **not yet produced and human-reviewed**.
 
 Do not launch Kaggle GPU generation until a reference-capable visual model, compatible runtime, disk/VRAM budget and output artifact transfer have been verified. Do not mark the system production-ready until a real complete MP4 passes technical and human review.
+
+## Candidate model evaluation (not yet approved for production)
+
+- **Primary test candidate: LTX-Video 2B v0.9.6-distilled image-to-video workflow.** The official model card lists a 2B distilled variant and an I2V ComfyUI workflow; it supports image conditioning and multiple conditioning frames. The 0.9.6+ weights use the LTXV Open Weights License, not Apache-2.0. Its terms allow broad use subject to restrictions, while entities with annual revenue of at least US$10 million need a separate paid commercial-use agreement. Review the complete license against the channel/business before publishing outputs. Official references: [LTX-Video model card](https://huggingface.co/Lightricks/LTX-Video) and [LTXV Open Weights License](https://huggingface.co/Lightricks/LTX-Video/blob/main/LTX-Video-Open-Weights-License-0.X.txt).
+- **Do not select CogVideoX-5B-I2V for monetized production without a separate commercial license.** Its model license requires commercial users to register and obtain a basic commercial license. Its 6-second, 8-fps, 720×480 output profile also requires upscaling and normalization. Official references: [CogVideoX-5B-I2V model card](https://huggingface.co/zai-org/CogVideoX-5b-I2V) and [CogVideoX model license](https://github.com/zai-org/CogVideo/blob/main/MODEL_LICENSE).
+- **Kaggle T4 compatibility remains unverified.** The LTX model card does not publish a dependable T4 VRAM/time benchmark for this exact I2V variant. Before any production adoption, run one short, low-resolution reference-image test on a single Kaggle T4, record peak VRAM, elapsed time, disk use and output quality, and verify that the family identity remains recognizable. A failed or OOM test must stop without starting a daily schedule.
+- The test must use the actual `assets/Refferance Pic.png` reference, generate one short silent scene, save MP4 plus JSON report, and upload the artifact to GitHub. Human review is mandatory. The candidate remains experimental until the owner approves the sample and license conditions are confirmed.
