@@ -64,6 +64,12 @@ The first worker run needs at least 34 GiB free in `/tmp`, two visible CUDA GPUs
 
 Google Sheets intake currently does **not** launch audio/video generation. Do not mark a job Completed until its final audio and MP4 exist, the duration is 30–50 seconds, and it passes human review.
 
+## Audio, scene clips and final video architecture
+
+Audio is generated as a separate complete MP3 by HeartMuLa. Visuals are planned as a sequence of individual silent scene MP4 clips (typically 5–6 clips for a 42-second Short: hook, situation, lesson/action, family response, positive result and musical resolution). Each scene is reviewed before animation/output approval. GitHub Actions then concatenates the reviewed clips and muxes the separate MP3 into the final 1080×1920, 30 fps MP4. The MP3 is not generated inside the renderer; the renderer only combines and validates the supplied assets. The detailed scene timings, reference-image rules, clip naming and artifact contract are in [Production video pipeline](docs/VIDEO_PIPELINE.md).
+
+**Important current limitation:** the final renderer is ready, but the production scene-generation model/worker and its upload into the source artifact are not connected yet. The experimental 256×256 text-to-video worker is not suitable for production and does not preserve the family reference identity. No Kaggle GPU generation has been started for this change.
+
 ## Manual final rendering (new)
 
 The **Render approved nasheed Short** workflow is a manually launched final-editing stage. Supply the GitHub Actions run ID that contains the source artifact, its artifact name, and a unique video ID. The source artifact must include:
