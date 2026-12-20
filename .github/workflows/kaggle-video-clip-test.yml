@@ -37,14 +37,20 @@ jobs:
           [[ "$NOTEBOOK_ID" =~ ^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$ ]] || { echo "Invalid notebook ID"; exit 1; }
           test -n "$KAGGLE_API_TOKEN" || { echo "KAGGLE_API_TOKEN secret is missing"; exit 1; }
           echo "NOTEBOOK_ID=$NOTEBOOK_ID" >> "$GITHUB_ENV"
-          mkdir -p /tmp/kaggle-cred
-          trap 'rm -rf /tmp/kaggle-cred' EXIT
-          kaggle datasets download spsbazar/kaggle-api-credentials -p /tmp/kaggle-cred --unzip
-          test -s /tmp/kaggle-cred/access_token.txt || { echo "Credential dataset file missing"; exit 1; }
-          TOKEN="$(tr -d '\r\n' < /tmp/kaggle-cred/access_token.txt)"
-          KAGGLE_API_TOKEN="$TOKEN" kaggle datasets list --mine --page 1 >/dev/null
-          unset TOKEN
-          echo "Kaggle credentials validated."
+          echo "Validating the GitHub-stored Kaggle API token directly (no credential-dataset download)."
+          for attempt in 1 2 3 4 5; do
+            if kaggle datasets list --mine --page 1 >/dev/null 2>&1; then
+              echo "Kaggle credentials validated."
+              exit 0
+            fi
+            if [ "$attempt" -eq 5 ]; then
+              echo "Kaggle authentication/API check failed after 5 attempts."
+              exit 1
+            fi
+            delay=$((attempt * 10))
+            echo "Kaggle API unavailable; retrying in ${delay}s (attempt $attempt/5)."
+            sleep "$delay"
+          done
 
       - name: Refuse duplicate video-test session
         env:
