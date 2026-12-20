@@ -1,0 +1,92 @@
+name: Kaggle text-to-video acceptance test
+
+on:
+  workflow_dispatch:
+    inputs:
+      notebook_id:
+        description: "Dedicated Kaggle video-test notebook"
+        required: false
+        default: "spsbazar/islamic-kids-video-clip-test"
+        type: string
+
+concurrency:
+  group: kaggle-video-acceptance
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  submit-video-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Kaggle CLI
+        run: |
+          python -m pip install --disable-pip-version-check --no-input --upgrade kaggle
+
+      - name: Validate inputs and credentials
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          INPUT_NOTEBOOK_ID: ${{ inputs.notebook_id }}
+        run: |
+          set -euo pipefail
+          NOTEBOOK_ID="${INPUT_NOTEBOOK_ID:-spsbazar/islamic-kids-video-clip-test}"
+          [[ "$NOTEBOOK_ID" =~ ^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$ ]] || { echo "Invalid notebook ID"; exit 1; }
+          test -n "$KAGGLE_API_TOKEN" || { echo "KAGGLE_API_TOKEN secret is missing"; exit 1; }
+          echo "NOTEBOOK_ID=$NOTEBOOK_ID" >> "$GITHUB_ENV"
+          mkdir -p /tmp/kaggle-cred
+          trap 'rm -rf /tmp/kaggle-cred' EXIT
+          kaggle datasets download spsbazar/kaggle-api-credentials -p /tmp/kaggle-cred --unzip
+          test -s /tmp/kaggle-cred/access_token.txt || { echo "Credential dataset file missing"; exit 1; }
+          TOKEN="$(tr -d '\r\n' < /tmp/kaggle-cred/access_token.txt)"
+          KAGGLE_API_TOKEN="$TOKEN" kaggle datasets list --mine --page 1 >/dev/null
+          unset TOKEN
+          echo "Kaggle credentials validated."
+
+      - name: Refuse duplicate video-test session
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          STATUS="$(kaggle kernels status "$NOTEBOOK_ID" 2>&1 || true)"
+          echo "Existing video-test kernel status: $STATUS"
+          case "$STATUS" in
+            *QUEUED*|*RUNNING*|*CANCEL_REQUESTED*)
+              echo "A video-test session is already queued or running; refusing duplicate."
+              exit 1 ;;
+          esac
+
+      - name: Submit isolated Kaggle video-test worker
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          kaggle kernels push -p kaggle/video-test --timeout 5400
+          sleep 8
+          STATUS="$(kaggle kernels status "$NOTEBOOK_ID" 2>&1 || true)"
+          echo "$STATUS" | tee kaggle-video-submit-status.txt
+          case "$STATUS" in
+            *ERROR*|*CANCEL_ACKNOWLEDGED*)
+              echo "Kaggle immediately reported a terminal failure."
+              exit 1 ;;
+          esac
+          {
+            echo "## Video test submitted"
+            echo
+            echo "- Kernel: $NOTEBOOK_ID"
+            echo "- Immediate status: $STATUS"
+            echo "- This is a single acceptance clip, not production batch generation."
+            echo "- Submission success does not prove the MP4 was generated."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Preserve submission status
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: kaggle-video-test-submission
+          path: kaggle-video-submit-status.txt
+          if-no-files-found: ignore
+          retention-days: 7
