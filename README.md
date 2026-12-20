@@ -10,7 +10,8 @@ A staged automation project for original Bengali Islamic children's nasheeds and
 - The legacy generic Kaggle GPU workflow is disabled to prevent bypassing the guarded generation path.
 - A manual GitHub Actions FFmpeg renderer is now implemented; it assembles reviewed scene MP4 clips with the full nasheed audio, exports 1080×1920 at 30 fps and validates the result.
 - No complete end-to-end Bengali nasheed MP4 has yet been generated and human-reviewed.
-- The separate text-to-video acceptance test is only a model experiment; it is not the production video pipeline.
+- A separate Kaggle video acceptance test previously generated a test clip; it is an experimental clip result, not proof of production-quality character-consistent scene generation.
+- HeartMuLa audio acceptance generation has not yet been run to a listenable, reviewed MP3; audio test status is **PENDING**.
 
 **Important:** GitHub workflow validation is not proof of Kaggle execution. HeartMuLa Bengali pronunciation, vocal quality, visual character consistency and final MP4 rendering remain unverified. The complete video pipeline is not yet production-ready.
 
@@ -55,10 +56,10 @@ The first worker run needs at least 34 GiB free in `/tmp`, two visible CUDA GPUs
 | Google Sheets intake | Receives and validates job requests only |
 | GitHub validation | Source/config validation; not media generation |
 | Kaggle status check | Read-only status and completed-output retrieval |
-| HeartMuLa worker | Implemented; actual GPU execution and Bengali sample not yet verified |
+| HeartMuLa worker | Implemented; audio acceptance test pending; Bengali sample not yet verified |
 | Persistent model cache | Implemented in worker; first successful cache upload not yet verified |
 | Lyrics generation | Not connected |
-| Image/scene generation | Not connected |
+| Video acceptance test | Test clip generated in earlier Kaggle experiment; production scene pipeline not connected |
 | FFmpeg rendering and final MP4 acceptance | Implemented; awaiting scene clips and first real render |
 | End-to-end automatic production | Not ready; scene generation and transfer are not connected |
 
