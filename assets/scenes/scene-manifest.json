@@ -1,0 +1,13 @@
+{
+  "approved": false,
+  "format": "six clean individual landscape stills; 16:9 preferred; one coherent scene per image",
+  "notes": "The family collage is an identity guide only, never a scene image. Review each still before setting approved=true.",
+  "scenes": [
+    {"file":"scene-01.png","approved":false,"action":"Visual hook: daughter notices a family member needs help."},
+    {"file":"scene-02.png","approved":false,"action":"Mother gently guides the daughter toward a kind action."},
+    {"file":"scene-03.png","approved":false,"action":"Daughter offers help with a simple household task."},
+    {"file":"scene-04.png","approved":false,"action":"Father responds warmly and models gratitude."},
+    {"file":"scene-05.png","approved":false,"action":"Family shares a calm, joyful moment together."},
+    {"file":"scene-06.png","approved":false,"action":"Gentle closing image matching the nasheed ending."}
+  ]
+}
