@@ -24,7 +24,7 @@ def main():
     status = load_workflow("kaggle-status-check.yml")
     preflight = load_workflow("heartmula-preflight.yml")
     legacy = load_workflow("kaggle-worker.yml")
-    intake = load_workflow("sheet-job-intake.yml")
+    load_workflow("sheet-job-intake.yml")
 
     # No workflow that can submit a Kaggle kernel may start from a normal push.
     for name, workflow in (
@@ -72,6 +72,18 @@ def main():
                    "heartmula_bengali_acceptance.mp3", "heartmula-oss-3b-checkpoints"):
         require(needle in worker_text, f"Worker acceptance gate missing: {needle}")
 
+    # Enforce the agreed 30–50 second Shorts policy in the checked-in config.
+    config = yaml.safe_load((ROOT / "config" / "settings.example.yaml").read_text(encoding="utf-8"))
+    video = config.get("video", {})
+    require(video.get("type") == "islamic_nasheed_short", "Video type must be Islamic nasheed Short")
+    require(video.get("min_duration_seconds") == 30, "Short minimum duration must be 30 seconds")
+    require(video.get("target_duration_seconds") == 42, "Short target duration must be 42 seconds")
+    require(video.get("max_duration_seconds") == 50, "Short maximum duration must be 50 seconds")
+    require(video.get("reject_out_of_range_duration") is True,
+            "Out-of-range final videos must be rejected")
+    require(video.get("reference_image") == "assets/Refferance Pic.png",
+            "Approved family reference image must be configured")
+
     intake_text = (WORKFLOWS / "sheet-job-intake.yml").read_text(encoding="utf-8")
     require("does not generate" in intake_text.lower(),
             "Google Sheets intake must not claim to generate media")
@@ -82,7 +94,9 @@ def main():
     print("Kaggle submission workflows are manual-only.")
     print("Legacy duplicate worker is disabled.")
     print("Status workflow is read-only and collects terminal outputs.")
-    print("Worker safety gates and non-production disclosure are present.")
+    print("Nasheed Shorts duration policy: 30–50 seconds; 42-second target.")
+    print("Approved family reference image is configured.")
+    print("End-to-end media pipeline remains gated pending real output review.")
 
 if __name__ == "__main__":
     try:
