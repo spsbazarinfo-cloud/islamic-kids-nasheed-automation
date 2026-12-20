@@ -51,7 +51,8 @@ The combined scene duration must cover the entire audio. The renderer will not l
 
 ## Current implementation status
 
-- Separate audio generation: HeartMuLa worker exists; Bengali output quality still requires listening review.
+- Video acceptance test: a test clip was generated in the earlier isolated Kaggle video test; this confirms that the experimental video worker produced a clip, not that production-quality reference-consistent scenes are ready.
+- Separate audio generation: HeartMuLa worker and acceptance workflow exist, but the audio acceptance sample has not yet been generated and listened to. Audio test status: PENDING.
 - Final render/mux: implemented and contract-validated in GitHub Actions.
 - Scene planning and reference asset/bible: documented.
 - Production image/video generation and its artifact upload: **not yet connected**. The old 256x256 text-to-video test is not suitable.
