@@ -81,9 +81,33 @@ try:
             if source:
                 break
     if not source:
-        raise FileNotFoundError(
-            "family_reference.png was not mounted. Confirm the image exists beside worker.py in the pushed Kaggle source."
+        # Kaggle's script push uploads code_file, not sibling binary assets.
+        # Fetch the approved, version-pinned reference from this public repository.
+        import urllib.request
+        reference_url = (
+            "https://raw.githubusercontent.com/"
+            "spsbazarinfo-cloud/islamic-kids-nasheed-automation/"
+            "55a5280692a7a1f9b911bb86dd220120fb75bf1e/"
+            "kaggle/video-test/family_reference.png"
         )
+        downloaded_reference = os.path.join(OUT, "family_reference.png")
+        request = urllib.request.Request(
+            reference_url,
+            headers={"User-Agent": "SPS-Islamic-Kids-Nasheed-Worker/1.0"}
+        )
+        with urllib.request.urlopen(request, timeout=45) as response:
+            payload = response.read()
+        if len(payload) < 100_000:
+            raise RuntimeError(
+                f"Downloaded reference image is unexpectedly small: {len(payload)} bytes"
+            )
+        with open(downloaded_reference, "wb") as f:
+            f.write(payload)
+        # Verify the downloaded bytes decode as a real image before inference.
+        with Image.open(downloaded_reference) as check:
+            check.verify()
+        source = downloaded_reference
+        log(f"Downloaded approved reference image ({len(payload)} bytes) from pinned repository revision.")
 
     original = Image.open(source).convert("RGB")
     report["reference"] = {
