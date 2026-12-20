@@ -1,0 +1,11 @@
+{
+  "id": "spsbazar/islamic-kids-video-clip-test",
+  "title": "islamic-kids-video-clip-test",
+  "code_file": "worker.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "dataset_sources": ["spsbazar/kaggle-api-credentials"]
+}
