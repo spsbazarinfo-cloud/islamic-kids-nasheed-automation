@@ -1,0 +1,106 @@
+name: Render approved nasheed Short
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "GitHub Actions run ID containing the downloaded Kaggle audio + reviewed scene clips"
+        required: true
+        type: string
+      artifact_name:
+        description: "Artifact name from the source run"
+        required: true
+        default: "kaggle-status-and-heartmula-output"
+        type: string
+      video_id:
+        description: "Unique ID for this Short (letters, numbers, hyphens)"
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: render-short-${{ inputs.video_id }}
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate request
+        env:
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          ARTIFACT_NAME: ${{ inputs.artifact_name }}
+          VIDEO_ID: ${{ inputs.video_id }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_RUN_ID" =~ ^[0-9]+$ ]] || { echo "source_run_id must be numeric"; exit 1; }
+          [[ "$ARTIFACT_NAME" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "Invalid artifact name"; exit 1; }
+          [[ "$VIDEO_ID" =~ ^[A-Za-z0-9][A-Za-z0-9-]{2,63}$ ]] || { echo "video_id must be 3–64 letters/numbers/hyphens"; exit 1; }
+          echo "VIDEO_ID=$VIDEO_ID" >> "$GITHUB_ENV"
+
+      - name: Download source artifact from this repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          ARTIFACT_NAME: ${{ inputs.artifact_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p incoming
+          gh run download "$SOURCE_RUN_ID" --repo "${GITHUB_REPOSITORY}" --name "$ARTIFACT_NAME" --dir incoming
+          echo "Downloaded input files:"
+          find incoming -maxdepth 4 -type f -printf '%p (%s bytes)\n'
+
+      - name: Arrange inputs and verify required media
+        run: |
+          set -euo pipefail
+          mkdir -p render-input
+          AUDIO="$(find incoming -type f -iname '*.mp3' -size +10k -print -quit)"
+          test -n "$AUDIO" || { echo "No non-empty MP3 found in source artifact"; exit 1; }
+          cp "$AUDIO" render-input/audio.mp3
+          COUNT=0
+          while IFS= read -r -d '' FILE; do
+            COUNT=$((COUNT + 1))
+            printf -v TARGET 'render-input/scene-%02d.mp4' "$COUNT"
+            cp "$FILE" "$TARGET"
+          done < <(find incoming -type f \( -iname 'scene-*.mp4' -o -iname 'scene_*.mp4' \) -size +10k -print0 | sort -z)
+          if [ "$COUNT" -eq 0 ]; then
+            echo "No reviewed scene-*.mp4 clips found. Audio-only render is not allowed."
+            exit 1
+          fi
+          echo "Scene clips found: $COUNT"
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Render vertical MP4 and run acceptance checks
+        run: |
+          set -euo pipefail
+          python scripts/render_nasheed_short.py --input-dir render-input --output "dist/${VIDEO_ID}.mp4"
+
+      - name: Upload rendered MP4 and report
+        uses: actions/upload-artifact@v6
+        with:
+          name: rendered-short-${{ inputs.video_id }}
+          path: |
+            dist/${{ inputs.video_id }}.mp4
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Create versioned GitHub Release backup
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "short-${VIDEO_ID}" "dist/${VIDEO_ID}.mp4" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "Islamic Kids Nasheed Short — ${VIDEO_ID}" \
+            --notes "Rendered 9:16 nasheed Short. MP4 passed FFprobe acceptance checks. Human review is still required before publishing."
