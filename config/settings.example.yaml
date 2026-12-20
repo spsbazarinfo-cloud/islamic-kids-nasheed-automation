@@ -3,6 +3,19 @@ project:
   timezone: Asia/Dhaka
   output_format: mp4
   aspect_ratio: "9:16"
+  frame_rate: 30
+
+video:
+  type: islamic_nasheed_short
+  min_duration_seconds: 30
+  target_duration_seconds: 42
+  max_duration_seconds: 50
+  duration_tolerance_seconds: 1
+  scene_count_target: 5
+  scene_duration_seconds: 8
+  require_audio_video_sync: true
+  reject_out_of_range_duration: true
+  reference_image: "assets/Refferance Pic.png"
 
 workflow:
   require_human_approval: true
