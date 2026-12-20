@@ -85,6 +85,13 @@ def main():
             "Approved family reference image must be configured")
 
     intake_text = (WORKFLOWS / "sheet-job-intake.yml").read_text(encoding="utf-8")
+    render_validator = (ROOT / "scripts" / "validate_rendered_short.py").read_text(encoding="utf-8")
+    require("30 <= duration <= 50" in intake_text,
+            "Google Sheets intake must accept only 30–50 second Shorts")
+    for needle in ("ffprobe", "MIN_SECONDS = 30.0", "MAX_SECONDS = 50.0",
+                   "No audio stream found", "VIDEO_ACCEPTANCE=PASS"):
+        require(needle in render_validator,
+                f"Rendered-video acceptance validator missing: {needle}")
     require("does not generate" in intake_text.lower(),
             "Google Sheets intake must not claim to generate media")
     require("not yet" in readme_text.lower() and "not ready" in readme_text.lower(),
@@ -95,6 +102,7 @@ def main():
     print("Legacy duplicate worker is disabled.")
     print("Status workflow is read-only and collects terminal outputs.")
     print("Nasheed Shorts duration policy: 30–50 seconds; 42-second target.")
+    print("Sheets intake range and FFprobe rendered-video acceptance gate are present.")
     print("Approved family reference image is configured.")
     print("End-to-end media pipeline remains gated pending real output review.")
 
