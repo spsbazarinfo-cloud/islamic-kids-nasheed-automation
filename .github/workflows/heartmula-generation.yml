@@ -137,10 +137,11 @@ jobs:
           find kaggle-output -maxdepth 3 -type f -printf '%p (%s bytes)\n'
           MP3=$(find kaggle-output -type f -iname '*.mp3' -size +10k -print -quit)
           test -n "$MP3" || { echo "Kaggle completed but no non-empty MP3 was downloaded."; exit 1; }
-          python -m pip install --disable-pip-version-check --no-input imageio-ffmpeg
-          FFMPEG=$(python -c "import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())")
-          FFPROBE="${FFMPEG%ffmpeg}ffprobe"
-          "$FFPROBE" -v error -show_entries format=duration,size -of json "$MP3" | tee audio-probe.json
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          command -v ffmpeg
+          command -v ffprobe
+          ffprobe -v error -show_entries format=duration,size -of json "$MP3" | tee audio-probe.json
           python - <<'PY'
           import json
           d=json.load(open("audio-probe.json"))["format"]
