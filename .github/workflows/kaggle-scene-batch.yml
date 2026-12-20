@@ -1,0 +1,120 @@
+name: Kaggle six-scene production batch (manual, approval-gated)
+
+on:
+  workflow_dispatch:
+    inputs:
+      notebook_id:
+        description: "Dedicated private Kaggle scene-batch notebook"
+        required: true
+        default: "spsbazar/islamic-kids-nasheed-scene-batch"
+        type: string
+
+concurrency:
+  group: kaggle-scene-batch
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  scene-batch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 115
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Require six reviewed stills before GPU submission
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path("assets/scenes/scene-manifest.json")
+          d=json.loads(p.read_text(encoding="utf-8"))
+          scenes=d.get("scenes",[])
+          if d.get("approved") is not True or len(scenes)!=6:
+              raise SystemExit("GPU NOT SUBMITTED: manifest must be approved and contain exactly six scenes.")
+          for i,item in enumerate(scenes,1):
+              name=f"scene-{i:02d}.png"
+              if item.get("file")!=name or item.get("approved") is not True or not item.get("action","").strip():
+                  raise SystemExit(f"GPU NOT SUBMITTED: {name} is not individually approved.")
+              f=Path("assets/scenes")/name
+              if not f.is_file() or f.stat().st_size<20000:
+                  raise SystemExit(f"GPU NOT SUBMITTED: missing/empty {f}.")
+          print("All six approved scene assets present; GPU submission may proceed.")
+          PY
+
+      - name: Install Kaggle CLI and validate credentials
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          INPUT_NOTEBOOK_ID: ${{ inputs.notebook_id }}
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check --no-input --upgrade kaggle
+          [[ "$INPUT_NOTEBOOK_ID" =~ ^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$ ]]
+          test -n "$KAGGLE_API_TOKEN"
+          echo "NOTEBOOK_ID=$INPUT_NOTEBOOK_ID" >> "$GITHUB_ENV"
+          kaggle datasets list --mine --page 1 >/dev/null
+
+      - name: Refuse duplicate active session
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          STATUS="$(kaggle kernels status "$NOTEBOOK_ID" 2>&1 || true)"
+          echo "$STATUS"
+          case "$STATUS" in
+            *QUEUED*|*RUNNING*|*CANCEL_REQUESTED*) echo "Active session exists; refusing duplicate."; exit 1 ;;
+          esac
+
+      - name: Submit six-scene worker
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          kaggle kernels push -p kaggle/video-production --timeout 5400
+
+      - name: Wait, collect and validate six clips
+        id: collect
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p scene-batch-output
+          deadline=$(($(date +%s)+100*60))
+          state=UNKNOWN
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            raw="$(kaggle kernels status "$NOTEBOOK_ID" 2>&1)" || { echo "$raw"; exit 1; }
+            echo "$raw" | tee scene-batch-output/kaggle-status.txt
+            upper="$(printf '%s' "$raw" | tr '[:lower:]' '[:upper:]')"
+            if [[ "$upper" == *COMPLETE* ]]; then state=COMPLETE; break
+            elif [[ "$upper" == *ERROR* || "$upper" == *CANCEL_ACKNOWLEDGED* ]]; then state=FAILED; break
+            elif [[ "$upper" == *QUEUED* || "$upper" == *RUNNING* || "$upper" == *CANCEL_REQUESTED* ]]; then sleep 60
+            else echo "Unknown Kaggle state; stop safely."; exit 1; fi
+          done
+          test "$state" = COMPLETE || { echo "Kaggle state: $state"; exit 1; }
+          kaggle kernels output "$NOTEBOOK_ID" -p scene-batch-output
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root=Path("scene-batch-output")
+          report_path=next(root.rglob("scene_generation_report.json"),None)
+          if not report_path: raise SystemExit("Missing scene generation report.")
+          d=json.loads(report_path.read_text(encoding="utf-8"))
+          if d.get("status")!="six_scene_clips_created_pending_human_visual_review":
+              raise SystemExit("Worker did not confirm six-scene generation: "+str(d.get("status")))
+          for i in range(1,7):
+              p=next(root.rglob(f"scene-{i:02d}.mp4"),None)
+              if not p or p.stat().st_size<20000: raise SystemExit(f"Missing/empty scene-{i:02d}.mp4")
+          print("Six scene MP4s and report collected. Human review is still mandatory.")
+          PY
+          echo "state=success" >> "$GITHUB_OUTPUT"
+
+      - name: Preserve scene clips and report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: nasheed-six-scene-batch
+          path: scene-batch-output/
+          if-no-files-found: warn
+          retention-days: 30
