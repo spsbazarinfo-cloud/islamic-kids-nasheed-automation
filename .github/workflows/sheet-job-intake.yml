@@ -19,13 +19,14 @@ jobs:
           python - <<'PY'
           import json, os
           p = json.loads(os.environ["PAYLOAD"])
-          required = ["job_id", "topic", "duration_seconds", "language"]
+          required = ["job_id", "topic", "language"]
           missing = [k for k in required if not p.get(k)]
           if missing:
               raise SystemExit("Missing fields: " + ", ".join(missing))
-          duration = int(p["duration_seconds"])
-          if duration not in (30, 45, 60):
-              raise SystemExit("duration_seconds must be 30, 45, or 60")
+          duration = int(p.get("duration_seconds", 42))
+          if not 30 <= duration <= 50:
+              raise SystemExit("duration_seconds must be between 30 and 50")
+          p["duration_seconds"] = duration
           print(json.dumps(p, ensure_ascii=False, indent=2))
           PY
       - name: Record intake status
