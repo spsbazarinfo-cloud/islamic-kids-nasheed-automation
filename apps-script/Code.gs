@@ -205,8 +205,9 @@ function dispatchRow_(sh, row, scheduled) {
   if (code === 204) {
     sh.getRange(row, 6).setValue(hash);
     sh.getRange(row, 11).setValue(approvedAt || new Date());
-    sh.getRange(row, 12).setValue('Queued');
-    sh.getRange(row, 13).setValue('GitHub intake accepted — ' + new Date().toISOString());
+    // repository_dispatch returns HTTP 204 but no Actions run ID. Do not label this as a media queue or store a note in the Run ID column.
+    sh.getRange(row, 12).setValue('Intake Accepted');
+    sh.getRange(row, 13).clearContent();
     return {ok: true, message: 'GitHub intake request গ্রহণ করেছে। এটি এখনো Media generation completion নয়।'};
   }
   sh.getRange(row, 16).setValue('HTTP ' + code + ': ' + response.getContentText().slice(0, 400));
