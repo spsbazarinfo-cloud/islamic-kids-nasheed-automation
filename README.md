@@ -90,3 +90,5 @@ The renderer concatenates the scenes in filename order, scales/crops to 1080×19
 - [Render approved nasheed Short](.github/workflows/render-approved-short.yml)
 
 See [Kaggle setup](docs/KAGGLE_SETUP.md), [HeartMuLa integration](docs/HEARTMULA_INTEGRATION.md), [private checkpoint cache setup](docs/HEARTMULA_PRIVATE_CACHE_SETUP.md), [Google Sheets setup](docs/GOOGLE_SHEETS_SETUP.md) and [security](docs/SECURITY.md).
+
+**Production readiness notice:** The complete end-to-end production system is **not yet connected and not ready for daily automatic publishing**. The HeartMuLa sample is usable but still needs normal human listening approval for each generated track; production reference-conditioned scene generation, full MP4 acceptance and Google Sheets status callbacks must pass before enabling the daily scheduler.
