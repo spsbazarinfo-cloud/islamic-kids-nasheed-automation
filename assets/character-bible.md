@@ -1,36 +1,47 @@
 # Character continuity bible — SPS BAZAR
 
-## Source basis
+## Approved visual direction
 
-Based on visual inspection of the two owner-supplied, already-published vertical videos:
-- “বাবার প্রতি সম্মান_ একটি ইসলামিক শিক্ষা”
-- “মা-বাবার প্রতি কৃতজ্ঞতা প্রকাশ করার সুন্দর উপায়”
+The project uses a consistent, polished 3D animated South Asian Muslim family for Bengali Islamic children's nasheed Shorts. The newly generated family concept is a **new production design**, guided by the earlier written character bible; it is not a verified pixel-perfect recreation of the faces in the previously published videos.
 
-The visible recurring family core is a father, mother and young daughter. Do not assume an additional son is part of the fixed cast unless the owner supplies a matching reference.
+**Style anchor:** use the generated family character-reference sheet as the visual anchor whenever it is available to the image/video generation stage. Keep the same face design, eye shape, skin tone, head proportions, age impression, body proportions and signature clothing. Do not independently redesign characters in each scene.
 
-## Father
-- Adult South Asian Muslim father.
-- Short, neat dark beard; warm, gentle expression.
-- White knitted/prayer cap is a recurring identifying accessory.
-- Wardrobe seen in references: deep navy/royal-blue traditional kurta with restrained gold embroidery; another scene uses a light beige/cream traditional outfit.
-- Character role: caring, patient, respectful; demonstrates good manners through actions.
+## Fixed family cast
 
-## Mother
-- Adult South Asian Muslim mother.
-- Modest blue hijab and modest matching clothing are prominent reference cues.
-- Gentle, caring expression.
-- Character role: nurturing, thoughtful, affectionate.
+The recurring family core is father, mother and young daughter. Do not add a son or other family members unless a story brief explicitly requires them.
 
-## Daughter
-- Young South Asian Muslim girl.
-- Deep blue hijab and modest blue clothing are prominent reference cues.
-- Childlike, expressive but natural facial expressions.
-- Character role: learns through everyday interactions and demonstrates kindness, gratitude and respect.
+### Father
+- Adult South Asian Muslim father; warm, kind, patient expression.
+- Short, neat dark beard.
+- White knitted/prayer cap.
+- Deep navy/royal-blue traditional kurta with restrained embroidery as the default signature outfit.
+- Light cream/beige traditional clothing may be used only when a story needs a wardrobe change; preserve the same face and identity.
 
-## Continuity rules
-1. Keep each character's facial identity, approximate age, skin tone, facial proportions and signature clothing cues stable from scene to scene.
-2. Do not redesign faces between shots. Use approved private reference portraits and identity conditioning when available.
-3. Clothing may change only when the story calls for it; preserve the character's recognizable palette and modest styling.
-4. Do not add extra family members or change relationships without a story brief.
-5. Avoid exaggerated facial expressions, distorted hands, extra fingers, face blending, duplicate people and inconsistent hijab/cap details.
-6. The supplied videos show visual references, not verified character names or exact ages. Do not invent names or precise ages in prompts.
+### Mother
+- Adult South Asian Muslim mother; gentle, affectionate and thoughtful.
+- Modest blue hijab and coordinated modest clothing.
+- Keep hijab shape, face framing and blue palette consistent.
+
+### Daughter
+- Young South Asian Muslim girl; natural childlike expressions.
+- Deep blue hijab and modest blue clothing.
+- Keep facial proportions, eye design, skin tone and hijab details consistent.
+
+## Continuity and quality rules
+
+1. Reuse the same character-reference image(s) and identity/reference conditioning for every scene whenever the generation platform supports them.
+2. If a platform cannot accept reference images, repeat the complete character descriptions and use approved stills as visual guides; do not claim this guarantees exact identity.
+3. Generate and approve a clean still frame before animating a scene.
+4. Keep one clear action per scene; avoid unnecessary camera cuts and rapid character redesign.
+5. Use expressive but natural acting, believable hands, stable clothing and consistent lighting.
+6. Reject frames with face drift, face blending, duplicate people, extra fingers, malformed hands, inconsistent hijab/cap, random lettering, subtitles, logos or watermarks.
+7. Do not invent character names or exact ages.
+8. The original published videos remain the historical reference basis; this new design is the working production reference unless the owner later supplies original screenshots for closer matching.
+
+## Production style
+
+- Polished, family-friendly 3D animated storytelling.
+- Warm natural/cinematic lighting, soft shadows and detailed but uncluttered South Asian home/garden/school environments.
+- Blue clothing palette, cream/beige neutrals and natural wood.
+- Vertical 9:16 framing; keep faces and important action in the central mobile-safe area.
+- No on-screen text, logos or watermarks.
