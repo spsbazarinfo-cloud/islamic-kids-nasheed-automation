@@ -10,7 +10,7 @@ A staged automation project for original Bengali Islamic children's nasheeds and
 - The legacy generic Kaggle GPU workflow is disabled to prevent bypassing the guarded generation path.
 - A manual GitHub Actions FFmpeg renderer is implemented; it validates every scene clip (single silent video stream, 1–15 seconds, minimum 256×256), assembles reviewed clips with the full nasheed audio, exports 1080×1920 at 30 fps and records scene source details.
 - No complete end-to-end Bengali nasheed MP4 has yet been generated and human-reviewed.
-- A separate Kaggle video acceptance test previously generated a test clip; it is an experimental clip result, not proof of production-quality character-consistent scene generation.
+- The isolated Kaggle video-test worker has now been changed to a Stable Video Diffusion XT image-to-video acceptance experiment using the approved family reference sheet. The new worker has not yet been run; the old 256×256 text-to-video clip is not production evidence.
 - HeartMuLa Bengali acceptance generation has produced a valid 30-second MP3; the user listened and judged it usable, with a note that vocal clarity could improve. This is an initial acceptance sample, not a final quality guarantee.
 
 **Important:** GitHub workflow validation is not proof of Kaggle execution. HeartMuLa Bengali pronunciation, vocal quality, visual character consistency and final MP4 rendering remain unverified. The complete video pipeline is not yet production-ready.
@@ -59,17 +59,19 @@ The initial acceptance run required at least 34 GiB free in `/tmp`, two visible 
 | HeartMuLa worker | Acceptance MP3 generated and technically validated; user listening feedback: usable, clarity can improve |
 | Persistent model cache | Implemented in worker; first successful cache upload not yet verified |
 | Lyrics generation and approval | Approval-gated Sheets database foundation implemented; automatic lyrics generation/similarity review not connected |
-| Video acceptance test | Earlier 256×256 experimental clip only; not production-quality and not suitable as final output |
+| Video acceptance test | New SVD-XT image-to-video worker now uses the approved family reference; first Kaggle run and human review still pending |
 | Scene technical validation + FFmpeg rendering and final MP4 acceptance | Implemented; validates silent clips before render; awaiting production scene clips and first real render |
-| Daily two-nasheed automation | Target architecture and guarded dispatch foundation documented; scheduler intentionally disabled until production workers are connected and tested |
+| Daily two-nasheed automation | 08:00/20:00 Asia/Dhaka target documented; scheduler intentionally disabled until full pipeline and publishing tests pass |
+| Telegram bot controls | Requirements documented: Create Now, Preview, Publish Now, Schedule, Regenerate, Cancel, Status and Retry; bot not yet connected |
+| Auto-publishing | Target is automatic publishing of two daily completed nasheeds; platform OAuth/API integrations and duplicate-post protection are not yet connected |
 
-Google Sheets currently sends approved nasheed requests to a validation-only GitHub intake workflow; it does **not** yet launch the production audio/video pipeline. The planned daily target is two approved nasheeds (08:00 and 20:00 Asia/Dhaka), but scheduled triggers remain disabled until full production acceptance. Do not mark a job Completed until audio, all platform MP4s and metadata exist and pass human review.
+Google Sheets currently sends approved nasheed requests to a validation-only GitHub intake workflow; it does **not** yet launch the production audio/video pipeline. The planned daily target is two nasheeds (08:00 and 20:00 Asia/Dhaka) with automatic publishing after successful validation once platform connections are enabled. Telegram Bot will also support manual Create Now, Publish Now, Schedule and Regenerate actions at any time. Scheduled triggers and auto-publishing remain disabled until full production acceptance and platform API tests. Do not mark a job Completed until audio, platform MP4s, metadata and publish receipts are recorded.
 
 ## Audio, scene clips and final video architecture
 
 Audio is generated as a separate complete MP3 by HeartMuLa. Visuals are planned as a sequence of individual silent scene MP4 clips (typically 5–6 clips for a 42-second Short: hook, situation, lesson/action, family response, positive result and musical resolution). Each scene is reviewed before animation/output approval. GitHub Actions then concatenates the reviewed clips and muxes the separate MP3 into the final 1080×1920, 30 fps MP4. The MP3 is not generated inside the renderer; the renderer only combines and validates the supplied assets. The detailed scene timings, reference-image rules, clip naming and artifact contract are in [Production video pipeline](docs/VIDEO_PIPELINE.md). The target daily queue, approval gate, four platform metadata records and go-live checklist are in [Production automation architecture](docs/PRODUCTION_AUTOMATION_ARCHITECTURE.md).
 
-**Important current limitation:** the final renderer now has a stricter scene-input gate, but the production scene-generation model/worker and its upload into the source artifact are not connected yet. The experimental 256×256 text-to-video worker is not suitable for production and does not preserve the family reference identity. LTX-Video v0.9.x is now legacy; its 2B I2V variant remains an unverified test candidate only, while the current LTX-2.5 family is too large to assume it will run on Kaggle T4. No Kaggle GPU generation has been started for this change.
+**Important current limitation:** the final renderer has a stricter scene-input gate. The isolated video worker now tests Stable Video Diffusion XT image-to-video with the approved family reference, but the first run, output quality and Kaggle T4 compatibility remain unverified. SVD-XT produces only short clips and may distort faces; it is not approved for production yet. The worker is still a one-clip acceptance test, not the 5–6-scene production worker. No social platform publishing integration is connected.
 
 ## Manual final rendering (new)
 
@@ -85,10 +87,12 @@ The renderer concatenates the scenes in filename order, scales/crops to 1080×19
 
 - [HeartMuLa Bengali acceptance generation](.github/workflows/heartmula-generation.yml)
 - [Kaggle GPU session status check](.github/workflows/kaggle-status-check.yml)
+- [Kaggle family-reference image-to-video acceptance test](.github/workflows/kaggle-video-clip-test.yml)
+- [Kaggle video-test output retrieval](.github/workflows/kaggle-video-status-check.yml)
 - [HeartMuLa CPU-only preflight](.github/workflows/heartmula-preflight.yml)
 - [Google Sheets intake](.github/workflows/sheet-job-intake.yml)
 - [Render approved nasheed Short](.github/workflows/render-approved-short.yml)
 
 See [Kaggle setup](docs/KAGGLE_SETUP.md), [HeartMuLa integration](docs/HEARTMULA_INTEGRATION.md), [private checkpoint cache setup](docs/HEARTMULA_PRIVATE_CACHE_SETUP.md), [Google Sheets setup](docs/GOOGLE_SHEETS_SETUP.md) and [security](docs/SECURITY.md).
 
-**Production readiness notice:** The complete end-to-end production system is **not yet connected and not ready for daily automatic publishing**. The HeartMuLa sample is usable but still needs normal human listening approval for each generated track; production reference-conditioned scene generation, full MP4 acceptance and Google Sheets status callbacks must pass before enabling the daily scheduler.
+**Production readiness notice:** The complete end-to-end production system is **not yet connected and not ready for daily automatic publishing**. The HeartMuLa sample is usable but still needs normal human listening approval for each generated track; production reference-conditioned scene generation, full MP4 acceptance, Telegram bot integration, social platform OAuth/API publishing, duplicate-post protection and Google Sheets status callbacks must pass before enabling the daily scheduler and automatic publishing.
