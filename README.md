@@ -11,7 +11,7 @@ A staged automation project for original Bengali Islamic children's nasheeds and
 - A manual GitHub Actions FFmpeg renderer is now implemented; it assembles reviewed scene MP4 clips with the full nasheed audio, exports 1080×1920 at 30 fps and validates the result.
 - No complete end-to-end Bengali nasheed MP4 has yet been generated and human-reviewed.
 - A separate Kaggle video acceptance test previously generated a test clip; it is an experimental clip result, not proof of production-quality character-consistent scene generation.
-- HeartMuLa audio acceptance generation has not yet been run to a listenable, reviewed MP3; audio test status is **PENDING**.
+- HeartMuLa Bengali acceptance generation has produced a valid 30-second MP3; the user listened and judged it usable, with a note that vocal clarity could improve. This is an initial acceptance sample, not a final quality guarantee.
 
 **Important:** GitHub workflow validation is not proof of Kaggle execution. HeartMuLa Bengali pronunciation, vocal quality, visual character consistency and final MP4 rendering remain unverified. The complete video pipeline is not yet production-ready.
 
@@ -40,7 +40,7 @@ For this project's requested 30–50 second range, 40–45 seconds gives enough 
 5. Once COMPLETE, run the read-only status workflow to collect the output artifact.
 6. Listen to the MP3 and review Bengali pronunciation, lyric accuracy, child-friendly vocal quality and unwanted instruments before approving the model.
 
-The first worker run needs at least 34 GiB free in `/tmp`, two visible CUDA GPUs, an isolated Python 3.10 environment and the pinned CUDA PyTorch/HeartMuLa stack. If a gate fails, the worker records a report and stops instead of continuing blindly. On first success, checkpoints are uploaded to a private Kaggle dataset for reuse.
+The initial acceptance run required at least 34 GiB free in `/tmp`, two visible CUDA GPUs, an isolated Python 3.10 environment and the pinned CUDA PyTorch/HeartMuLa stack. That run generated a valid MP3 and populated the private checkpoint dataset for reuse. Future runs still require GPU allocation and model loading.
 
 ## Creative direction
 
@@ -53,21 +53,21 @@ The first worker run needs at least 34 GiB free in `/tmp`, two visible CUDA GPUs
 
 | Component | Current state |
 |---|---|
-| Google Sheets intake | Receives and validates job requests only |
+| Google Sheets database | Expanded Apps Script schema: Nasheed Library, Platform Metadata, Output Library, Settings; approval gate and exact-lyrics SHA-256 duplicate check implemented |
 | GitHub validation | Source/config validation; not media generation |
 | Kaggle status check | Read-only status and completed-output retrieval |
-| HeartMuLa worker | Implemented; audio acceptance test pending; Bengali sample not yet verified |
+| HeartMuLa worker | Acceptance MP3 generated and technically validated; user listening feedback: usable, clarity can improve |
 | Persistent model cache | Implemented in worker; first successful cache upload not yet verified |
-| Lyrics generation | Not connected |
-| Video acceptance test | Test clip generated in earlier Kaggle experiment; production scene pipeline not connected |
+| Lyrics generation and approval | Approval-gated Sheets database foundation implemented; automatic lyrics generation/similarity review not connected |
+| Video acceptance test | Earlier 256×256 experimental clip only; not production-quality and not suitable as final output |
 | FFmpeg rendering and final MP4 acceptance | Implemented; awaiting scene clips and first real render |
-| End-to-end automatic production | Not ready; scene generation and transfer are not connected |
+| Daily two-nasheed automation | Target architecture and guarded dispatch foundation documented; scheduler intentionally disabled until production workers are connected and tested |
 
-Google Sheets intake currently does **not** launch audio/video generation. Do not mark a job Completed until its final audio and MP4 exist, the duration is 30–50 seconds, and it passes human review.
+Google Sheets currently sends approved nasheed requests to a validation-only GitHub intake workflow; it does **not** yet launch the production audio/video pipeline. The planned daily target is two approved nasheeds (08:00 and 20:00 Asia/Dhaka), but scheduled triggers remain disabled until full production acceptance. Do not mark a job Completed until audio, all platform MP4s and metadata exist and pass human review.
 
 ## Audio, scene clips and final video architecture
 
-Audio is generated as a separate complete MP3 by HeartMuLa. Visuals are planned as a sequence of individual silent scene MP4 clips (typically 5–6 clips for a 42-second Short: hook, situation, lesson/action, family response, positive result and musical resolution). Each scene is reviewed before animation/output approval. GitHub Actions then concatenates the reviewed clips and muxes the separate MP3 into the final 1080×1920, 30 fps MP4. The MP3 is not generated inside the renderer; the renderer only combines and validates the supplied assets. The detailed scene timings, reference-image rules, clip naming and artifact contract are in [Production video pipeline](docs/VIDEO_PIPELINE.md).
+Audio is generated as a separate complete MP3 by HeartMuLa. Visuals are planned as a sequence of individual silent scene MP4 clips (typically 5–6 clips for a 42-second Short: hook, situation, lesson/action, family response, positive result and musical resolution). Each scene is reviewed before animation/output approval. GitHub Actions then concatenates the reviewed clips and muxes the separate MP3 into the final 1080×1920, 30 fps MP4. The MP3 is not generated inside the renderer; the renderer only combines and validates the supplied assets. The detailed scene timings, reference-image rules, clip naming and artifact contract are in [Production video pipeline](docs/VIDEO_PIPELINE.md). The target daily queue, approval gate, four platform metadata records and go-live checklist are in [Production automation architecture](docs/PRODUCTION_AUTOMATION_ARCHITECTURE.md).
 
 **Important current limitation:** the final renderer is ready, but the production scene-generation model/worker and its upload into the source artifact are not connected yet. The experimental 256×256 text-to-video worker is not suitable for production and does not preserve the family reference identity. No Kaggle GPU generation has been started for this change.
 
