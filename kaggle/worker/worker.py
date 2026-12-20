@@ -199,7 +199,7 @@ try:
             timeout=180, label="Create isolated Kaggle CLI environment")
         kaggle_cli = os.path.join(KAGGLE_ENV_DIR, "bin", "kaggle")
         run([os.path.join(KAGGLE_ENV_DIR, "bin", "python"), "-m", "pip",
-             "install", "--no-cache-dir", "kaggle>=1.8.0"],
+             "install", "--no-cache-dir", "six", "kaggle>=1.8.0"],
             env=kaggle_env, timeout=600, label="Install Kaggle dataset uploader")
         metadata = {
             "title": "HeartMuLa OSS 3B Checkpoints",
