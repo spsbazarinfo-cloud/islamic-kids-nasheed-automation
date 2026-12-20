@@ -1,0 +1,93 @@
+name: Kaggle video-test status and output
+
+on:
+  workflow_dispatch:
+    inputs:
+      notebook_id:
+        description: Dedicated Kaggle video-test notebook
+        required: false
+        default: spsbazar/islamic-kids-video-clip-test
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kaggle-video-test-status
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Validate notebook ID
+        id: input
+        env:
+          INPUT_NOTEBOOK_ID: ${{ inputs.notebook_id }}
+        run: |
+          set -euo pipefail
+          ID="${INPUT_NOTEBOOK_ID:-spsbazar/islamic-kids-video-clip-test}"
+          [[ "$ID" =~ ^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$ ]] || { echo "Invalid notebook ID"; exit 1; }
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+
+      - name: Install Kaggle CLI
+        run: python -m pip install --disable-pip-version-check --no-input kaggle
+
+      - name: Query Kaggle status
+        id: status
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          KERNEL_ID: ${{ steps.input.outputs.id }}
+        run: |
+          set -euo pipefail
+          test -n "$KAGGLE_API_TOKEN" || { echo "KAGGLE_API_TOKEN secret missing"; exit 1; }
+          set +e
+          OUT="$(kaggle kernels status "$KERNEL_ID" 2>&1)"
+          CODE=$?
+          set -e
+          printf '%s\\n' "$OUT" | tee kaggle-video-status.txt
+          UPPER="$(printf '%s' "$OUT" | tr '[:lower:]' '[:upper:]')"
+          if [[ "$UPPER" == *"QUEUED"* ]]; then STATE=QUEUED
+          elif [[ "$UPPER" == *"RUNNING"* ]]; then STATE=RUNNING
+          elif [[ "$UPPER" == *"COMPLETE"* ]]; then STATE=COMPLETE
+          elif [[ "$UPPER" == *"ERROR"* ]]; then STATE=ERROR
+          elif [[ "$UPPER" == *"CANCEL"* ]]; then STATE=CANCELLED
+          elif [ "$CODE" -ne 0 ]; then STATE=QUERY_ERROR
+          else STATE=UNKNOWN; fi
+          echo "state=$STATE" >> "$GITHUB_OUTPUT"
+          echo "Kernel: $KERNEL_ID; State: $STATE" >> "$GITHUB_STEP_SUMMARY"
+          [[ "$STATE" != QUERY_ERROR && "$STATE" != UNKNOWN ]]
+
+      - name: Download terminal output
+        if: steps.status.outputs.state == 'COMPLETE' || steps.status.outputs.state == 'ERROR' || steps.status.outputs.state == 'CANCELLED'
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          KERNEL_ID: ${{ steps.input.outputs.id }}
+          STATE: ${{ steps.status.outputs.state }}
+        run: |
+          set +e
+          mkdir -p kaggle-video-output
+          kaggle kernels output "$KERNEL_ID" -p kaggle-video-output 2>&1 | tee kaggle-video-download.log
+          CODE=${PIPESTATUS[0]}
+          set -e
+          find kaggle-video-output -type f -printf '%p (%s bytes)\\n' || true
+          if [ "$STATE" = COMPLETE ] && [ "$CODE" -eq 0 ]; then
+            if ! find kaggle-video-output -type f -name '*.mp4' -size +20k -print -quit | grep -q .; then
+              echo "Kaggle says COMPLETE but no usable MP4 was retrieved."
+              exit 1
+            fi
+            echo "Non-empty MP4 retrieved; human playback review is still required."
+          fi
+
+      - name: Upload test output
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: kaggle-video-acceptance-output
+          path: |
+            kaggle-video-status.txt
+            kaggle-video-output/
+            kaggle-video-download.log
+          if-no-files-found: warn
+          retention-days: 14
