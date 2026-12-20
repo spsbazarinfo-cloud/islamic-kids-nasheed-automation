@@ -62,7 +62,7 @@ try:
  report["generation"]["attempted"]=True
  result=pipe(prompt,num_frames=24,num_inference_steps=25,guidance_scale=7.0)
  frames=result.frames[0]
- if not frames: raise RuntimeError("The text-to-video model returned no frames.")
+ if frames is None or len(frames) == 0: raise RuntimeError("The text-to-video model returned no frames.")
  export_to_video(frames,SQUARE,fps=8)
  # Convert the model's native square frame to 9:16 without cropping the subject.
  # A blurred full-frame background fills the portrait canvas; the original frame stays centered.
