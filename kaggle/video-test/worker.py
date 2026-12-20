@@ -32,9 +32,13 @@ try:
  if shutil.disk_usage(OUT).free < 5*1024**3:
   raise RuntimeError("Less than 5 GiB free in /kaggle/working; stopping safely.")
  # Kaggle image already contains PyTorch/CUDA. Install only the inference stack.
+ # Python 3.13 needs a tokenizers wheel; transformers 4.44 pins tokenizers<0.20,
+ # which falls back to a Rust source build and fails on the stock Kaggle image.
+ # Use a Python-3.13-compatible Transformers/tokenizers pair instead.
  subprocess.run(["python","-m","pip","install","--no-cache-dir",
-  "diffusers==0.30.3","transformers==4.44.2","accelerate==0.34.2",
-  "safetensors>=0.4.4","imageio[ffmpeg]"],check=True,timeout=1200)
+  "diffusers==0.36.0","transformers==4.57.3","tokenizers==0.22.1",
+  "accelerate==1.12.0","safetensors>=0.4.4","imageio[ffmpeg]"],
+  check=True,timeout=1200)
  import diffusers, transformers
  from diffusers import DiffusionPipeline
  from diffusers.utils import export_to_video
