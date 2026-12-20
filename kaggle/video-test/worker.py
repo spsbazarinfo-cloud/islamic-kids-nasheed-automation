@@ -65,14 +65,21 @@ try:
     candidates = [
         "/kaggle/input/islamic-kids-video-clip-test/family_reference.png",
         "/kaggle/input/family-reference/family_reference.png",
-        os.path.join(os.path.dirname(__file__), "family_reference.png")
+        os.path.join(os.path.dirname(__file__), "family_reference.png"),
+        os.path.join(os.getcwd(), "family_reference.png"),
+        os.path.join(OUT, "family_reference.png")
     ]
     source = next((p for p in candidates if os.path.isfile(p)), None)
     if not source:
-        # Kaggle script kernels mount pushed source files in /kaggle/working.
-        local = os.path.join(os.getcwd(), "family_reference.png")
-        if os.path.isfile(local):
-            source = local
+        # Kaggle may expose pushed source files in a different working subfolder.
+        for root in ("/kaggle/input", "/kaggle/working", os.getcwd()):
+            if os.path.isdir(root):
+                for current, _, files in os.walk(root):
+                    if "family_reference.png" in files:
+                        source = os.path.join(current, "family_reference.png")
+                        break
+            if source:
+                break
     if not source:
         raise FileNotFoundError(
             "family_reference.png was not mounted. Confirm the image exists beside worker.py in the pushed Kaggle source."
