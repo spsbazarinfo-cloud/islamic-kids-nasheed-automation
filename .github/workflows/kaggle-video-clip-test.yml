@@ -1,6 +1,11 @@
 name: Kaggle family-reference image-to-video acceptance test
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'kaggle/video-test/**'
+      - '.github/workflows/kaggle-video-clip-test.yml'
   workflow_dispatch:
     inputs:
       notebook_id:
@@ -19,7 +24,7 @@ permissions:
 jobs:
   submit-video-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
