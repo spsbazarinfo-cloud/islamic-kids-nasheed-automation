@@ -8,7 +8,7 @@ A staged automation project for original Bengali Islamic children's nasheeds and
 - The approved family reference sheet is stored at `assets/Refferance Pic.png`; the asset README documents its use.
 - The current generation workflow is manual-only, validates credentials and refuses duplicate active sessions.
 - The legacy generic Kaggle GPU workflow is disabled to prevent bypassing the guarded generation path.
-- A manual GitHub Actions FFmpeg renderer is now implemented; it assembles reviewed scene MP4 clips with the full nasheed audio, exports 1080×1920 at 30 fps and validates the result.
+- A manual GitHub Actions FFmpeg renderer is implemented; it validates every scene clip (single silent video stream, 1–15 seconds, minimum 256×256), assembles reviewed clips with the full nasheed audio, exports 1080×1920 at 30 fps and records scene source details.
 - No complete end-to-end Bengali nasheed MP4 has yet been generated and human-reviewed.
 - A separate Kaggle video acceptance test previously generated a test clip; it is an experimental clip result, not proof of production-quality character-consistent scene generation.
 - HeartMuLa Bengali acceptance generation has produced a valid 30-second MP3; the user listened and judged it usable, with a note that vocal clarity could improve. This is an initial acceptance sample, not a final quality guarantee.
@@ -60,7 +60,7 @@ The initial acceptance run required at least 34 GiB free in `/tmp`, two visible 
 | Persistent model cache | Implemented in worker; first successful cache upload not yet verified |
 | Lyrics generation and approval | Approval-gated Sheets database foundation implemented; automatic lyrics generation/similarity review not connected |
 | Video acceptance test | Earlier 256×256 experimental clip only; not production-quality and not suitable as final output |
-| FFmpeg rendering and final MP4 acceptance | Implemented; awaiting scene clips and first real render |
+| Scene technical validation + FFmpeg rendering and final MP4 acceptance | Implemented; validates silent clips before render; awaiting production scene clips and first real render |
 | Daily two-nasheed automation | Target architecture and guarded dispatch foundation documented; scheduler intentionally disabled until production workers are connected and tested |
 
 Google Sheets currently sends approved nasheed requests to a validation-only GitHub intake workflow; it does **not** yet launch the production audio/video pipeline. The planned daily target is two approved nasheeds (08:00 and 20:00 Asia/Dhaka), but scheduled triggers remain disabled until full production acceptance. Do not mark a job Completed until audio, all platform MP4s and metadata exist and pass human review.
@@ -69,7 +69,7 @@ Google Sheets currently sends approved nasheed requests to a validation-only Git
 
 Audio is generated as a separate complete MP3 by HeartMuLa. Visuals are planned as a sequence of individual silent scene MP4 clips (typically 5–6 clips for a 42-second Short: hook, situation, lesson/action, family response, positive result and musical resolution). Each scene is reviewed before animation/output approval. GitHub Actions then concatenates the reviewed clips and muxes the separate MP3 into the final 1080×1920, 30 fps MP4. The MP3 is not generated inside the renderer; the renderer only combines and validates the supplied assets. The detailed scene timings, reference-image rules, clip naming and artifact contract are in [Production video pipeline](docs/VIDEO_PIPELINE.md). The target daily queue, approval gate, four platform metadata records and go-live checklist are in [Production automation architecture](docs/PRODUCTION_AUTOMATION_ARCHITECTURE.md).
 
-**Important current limitation:** the final renderer is ready, but the production scene-generation model/worker and its upload into the source artifact are not connected yet. The experimental 256×256 text-to-video worker is not suitable for production and does not preserve the family reference identity. No Kaggle GPU generation has been started for this change.
+**Important current limitation:** the final renderer now has a stricter scene-input gate, but the production scene-generation model/worker and its upload into the source artifact are not connected yet. The experimental 256×256 text-to-video worker is not suitable for production and does not preserve the family reference identity. LTX-Video v0.9.x is now legacy; its 2B I2V variant remains an unverified test candidate only, while the current LTX-2.5 family is too large to assume it will run on Kaggle T4. No Kaggle GPU generation has been started for this change.
 
 ## Manual final rendering (new)
 
