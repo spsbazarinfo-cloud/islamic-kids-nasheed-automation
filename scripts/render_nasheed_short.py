@@ -24,7 +24,7 @@ def command(args):
 def probe(path: Path) -> dict:
     result = command([
         "ffprobe", "-v", "error", "-show_entries",
-        "format=duration,format_name:stream=codec_type,codec_name,width,height",
+        "format=duration,format_name:stream=codec_type,codec_name,width,height,avg_frame_rate,pix_fmt",
         "-of", "json", str(path),
     ])
     if result.returncode:
@@ -67,7 +67,41 @@ def main() -> int:
     audio_duration = duration(audio)
     if not MIN_SECONDS <= audio_duration <= MAX_SECONDS:
         raise RuntimeError(f"Audio duration {audio_duration:.2f}s is outside {MIN_SECONDS:.0f}–{MAX_SECONDS:.0f}s.")
-    scene_durations = [duration(p) for p in scenes]
+    scene_durations = []
+    scene_reports = []
+    for scene in scenes:
+        media = probe(scene)
+        streams = media.get("streams", [])
+        video_streams = [s for s in streams if s.get("codec_type") == "video"]
+        audio_streams = [s for s in streams if s.get("codec_type") == "audio"]
+        if len(video_streams) != 1:
+            raise RuntimeError(
+                f"{scene.name} must contain exactly one video stream; found {len(video_streams)}."
+            )
+        if audio_streams:
+            raise RuntimeError(
+                f"{scene.name} contains embedded audio. Scene clips must be silent; keep nasheed audio in audio.mp3."
+            )
+        scene_seconds = float(media.get("format", {}).get("duration", 0))
+        if not 1.0 <= scene_seconds <= 15.0:
+            raise RuntimeError(
+                f"{scene.name} duration {scene_seconds:.2f}s is outside the allowed 1–15 second scene range."
+            )
+        video = video_streams[0]
+        if int(video.get("width", 0)) < 256 or int(video.get("height", 0)) < 256:
+            raise RuntimeError(
+                f"{scene.name} resolution is too small ({video.get('width')}x{video.get('height')}); minimum is 256x256."
+            )
+        scene_durations.append(scene_seconds)
+        scene_reports.append({
+            "file": scene.name,
+            "duration_seconds": round(scene_seconds, 3),
+            "source_resolution": f"{video.get('width')}x{video.get('height')}",
+            "source_codec": video.get("codec_name"),
+            "source_fps": video.get("avg_frame_rate"),
+            "source_pix_fmt": video.get("pix_fmt"),
+            "silent": True,
+        })
     total_scene_duration = sum(scene_durations)
     if total_scene_duration + 0.15 < audio_duration:
         raise RuntimeError(
@@ -125,6 +159,7 @@ def main() -> int:
         "fps": FPS,
         "scene_count": len(scenes),
         "scene_files": [p.name for p in scenes],
+        "scene_validation": scene_reports,
         "audio_file": audio.name,
         "bytes": output.stat().st_size,
     }, indent=2))
