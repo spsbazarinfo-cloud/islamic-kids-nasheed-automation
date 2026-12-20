@@ -61,6 +61,21 @@ The combined scene duration must cover the entire audio. The renderer will not l
 
 Do not launch Kaggle GPU generation until a reference-capable visual model, compatible runtime, disk/VRAM budget and output artifact transfer have been verified. Do not mark the system production-ready until a real complete MP4 passes technical and human review.
 
+## New controlled reference-conditioned video test
+
+The isolated Kaggle video-test worker has been changed from the old unconditioned 256×256 text-to-video experiment to a single-clip Stable Video Diffusion XT image-to-video acceptance test.
+
+- The approved `assets/Refferance Pic.png` is bundled as `kaggle/video-test/family_reference.png` and passed as the conditioning image.
+- The worker preserves the full reference sheet (letterbox fit; no automatic character crop), creates one 25-frame silent clip, and exports a 720×1280 portrait MP4 with a blurred background fill.
+- It records reference SHA-256, GPU name/VRAM, Python/PyTorch/Diffusers versions, elapsed time, MP4 SHA-256, FFprobe metadata and failure traceback.
+- This is deliberately one isolated acceptance clip. It does not generate a 5–6-scene production batch, combine audio, or publish.
+- The portrait export is a presentation compromise because the SVD-XT checkpoint is trained around 1024×576 landscape frames. The family may appear small in the vertical frame; inspect the result before deciding whether to continue with this model.
+- The model card says clips are short (up to about 4 seconds), text prompts do not control generation, and faces/people may not render properly. It is therefore an experiment, not an approved production model.
+- The model is under the Stability AI Community License. Commercial use is free only within the license's stated annual-revenue threshold; above that, a separate commercial license is required. Review the full current terms before monetized use.
+- If Hugging Face denies model access, accept the model terms on its official page and optionally add an `HF_TOKEN` Kaggle Secret. Never put that token in GitHub source, Sheets or chat.
+
+Official references: [SVD-XT model card](https://huggingface.co/stabilityai/stable-video-diffusion-img2vid-xt), [Diffusers SVD memory guidance](https://huggingface.co/docs/diffusers/main/using-diffusers/svd), [Stability AI Community License](https://huggingface.co/stabilityai/stable-video-diffusion-img2vid-xt/blob/main/LICENSE).
+
 ## Candidate model evaluation (not yet approved for production)
 
 - **LTX-Video v0.9.x is now a legacy model family.** The official repository identifies LTX-2.5 (released 11 August 2026) as the current model and says v0.9.x is no longer under active development. LTX-2.5 is a 22B-class workflow and is not a realistic default for the project's Kaggle T4 GPU budget. Official references: [LTX-Video repository and model status](https://github.com/Lightricks/LTX-Video) and [LTX-2.5 documentation](https://docs.ltx.io/models/ltx-2-5).
