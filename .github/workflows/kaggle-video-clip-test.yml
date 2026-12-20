@@ -1,11 +1,12 @@
 name: Kaggle family-reference image-to-video acceptance test
 
 on:
+  # Only worker/reference changes submit a GPU job. Editing this workflow alone
+  # must never start a surprise Kaggle session.
   push:
     branches: [main]
     paths:
       - 'kaggle/video-test/**'
-      - '.github/workflows/kaggle-video-clip-test.yml'
   workflow_dispatch:
     inputs:
       notebook_id:
@@ -24,7 +25,7 @@ permissions:
 jobs:
   submit-video-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 115
     steps:
       - uses: actions/checkout@v4
 
@@ -42,7 +43,7 @@ jobs:
           [[ "$NOTEBOOK_ID" =~ ^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$ ]] || { echo "Invalid notebook ID"; exit 1; }
           test -n "$KAGGLE_API_TOKEN" || { echo "KAGGLE_API_TOKEN secret is missing"; exit 1; }
           echo "NOTEBOOK_ID=$NOTEBOOK_ID" >> "$GITHUB_ENV"
-          echo "Validating the GitHub-stored Kaggle API token directly (no credential-dataset download)."
+          echo "Validating GitHub-stored Kaggle API token."
           for attempt in 1 2 3 4 5; do
             if kaggle datasets list --mine --page 1 >/dev/null 2>&1; then
               echo "Kaggle credentials validated."
@@ -76,29 +77,113 @@ jobs:
         run: |
           set -euo pipefail
           kaggle kernels push -p kaggle/video-test --timeout 5400
-          sleep 8
-          STATUS="$(kaggle kernels status "$NOTEBOOK_ID" 2>&1 || true)"
-          echo "$STATUS" | tee kaggle-video-submit-status.txt
-          case "$STATUS" in
-            *ERROR*|*CANCEL_ACKNOWLEDGED*)
-              echo "Kaggle immediately reported a terminal failure."
-              exit 1 ;;
-          esac
+          echo "Kaggle accepted the submission. GitHub will now wait for a terminal state."
+
+      - name: Wait for Kaggle completion and download output
+        id: collect
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p kaggle-video-output
+          START=$(date +%s)
+          DEADLINE=$((START + 100*60))
+          STATE=UNKNOWN
+          while [ "$(date +%s)" -lt "$DEADLINE" ]; do
+            RAW="$(kaggle kernels status "$NOTEBOOK_ID" 2>&1)" || {
+              echo "$RAW" | tee kaggle-video-status.txt
+              echo "Kaggle status query failed; preserving diagnostics without launching a duplicate."
+              exit 1
+            }
+            printf '%s\n' "$RAW" | tee kaggle-video-status.txt
+            UPPER="$(printf '%s' "$RAW" | tr '[:lower:]' '[:upper:]')"
+            if [[ "$UPPER" == *"COMPLETE"* ]]; then
+              STATE=COMPLETE
+              break
+            elif [[ "$UPPER" == *"ERROR"* || "$UPPER" == *"CANCEL_ACKNOWLEDGED"* ]]; then
+              STATE=FAILED
+              break
+            elif [[ "$UPPER" == *"QUEUED"* || "$UPPER" == *"RUNNING"* || "$UPPER" == *"CANCEL_REQUESTED"* ]]; then
+              sleep 60
+            else
+              echo "Unrecognized Kaggle state; refusing to guess."
+              exit 1
+            fi
+          done
+
+          echo "state=$STATE" >> "$GITHUB_OUTPUT"
+          if [ "$STATE" = UNKNOWN ]; then
+            echo "Timed out waiting for Kaggle. The kernel is deliberately left untouched; check its status before retrying."
+            exit 1
+          fi
+          if [ "$STATE" = FAILED ]; then
+            echo "Kaggle worker ended in an error/cancelled state."
+            exit 1
+          fi
+
+          kaggle kernels output "$NOTEBOOK_ID" -p kaggle-video-output 2>&1 | tee kaggle-video-download.log
+          find kaggle-video-output -type f -printf '%p (%s bytes)\n'
+          MP4="$(find kaggle-video-output -type f -iname '*.mp4' -size +20k -print -quit)"
+          test -n "$MP4" || { echo "Kaggle reports COMPLETE but no usable MP4 (>20 KB) was downloaded."; exit 1; }
+          REPORT="$(find kaggle-video-output -type f -iname '*report*.json' -print -quit)"
+          test -n "$REPORT" || { echo "Worker JSON report is missing."; exit 1; }
+
+          python - "$REPORT" <<'PY'
+          import json,sys
+          d=json.load(open(sys.argv[1],encoding="utf-8"))
+          if d.get("status") != "video_created_pending_human_visual_review":
+              raise SystemExit("Worker report does not confirm video creation: "+str(d.get("status")))
+          if not d.get("generation",{}).get("video_created"):
+              raise SystemExit("Worker report video_created flag is false.")
+          print("Worker report confirms MP4 generation; human visual review remains required.")
+          PY
+
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffprobe -v error -show_entries format=duration,size:stream=codec_type,codec_name,width,height -of json "$MP4" | tee kaggle-video-ffprobe.json
+          python - "$MP4" <<'PY'
+          import json,subprocess,sys,os
+          p=subprocess.run(["ffprobe","-v","error","-show_entries","format=duration,size:stream=codec_type,width,height","-of","json",sys.argv[1]],check=True,text=True,capture_output=True)
+          d=json.loads(p.stdout); v=[s for s in d.get("streams",[]) if s.get("codec_type")=="video"]
+          if len(v)!=1 or (v[0].get("width"),v[0].get("height"))!=(720,1280):
+              raise SystemExit("MP4 must contain exactly one 720x1280 video stream.")
+          f=d.get("format",{}); duration=float(f.get("duration",0)); size=int(f.get("size",0))
+          if duration < 2 or duration > 30 or size < 20000:
+              raise SystemExit(f"MP4 duration/size check failed: {duration:.2f}s, {size} bytes")
+          print(f"MP4 structurally validated: {duration:.2f}s, {size} bytes, 720x1280. Human visual review is still required.")
+          PY
+
           {
-            echo "## Video test submitted"
+            echo "## Video acceptance test"
             echo
-            echo "- Kernel: $NOTEBOOK_ID"
-            echo "- Immediate status: $STATUS"
-            echo "- Model: Stable Video Diffusion XT image-to-video using the approved family reference sheet."
-            echo "- This is one isolated acceptance clip, not production batch generation."
-            echo "- Output must be downloaded and visually reviewed; submission success does not prove a valid MP4 was generated."
+            echo "- Kaggle reached COMPLETE."
+            echo "- MP4 and worker JSON report were downloaded."
+            echo "- MP4 passed ffprobe checks (720x1280, duration and size)."
+            echo "- Human playback/character-consistency review is still required."
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Preserve submission status
+      - name: Collect Kaggle failure diagnostics
+        if: failure()
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set +e
+          mkdir -p kaggle-video-diagnostics
+          kaggle kernels status "$NOTEBOOK_ID" > kaggle-video-diagnostics/kaggle-status.txt 2>&1
+          kaggle kernels output "$NOTEBOOK_ID" -p kaggle-video-diagnostics/worker-output > kaggle-video-diagnostics/download-output.log 2>&1
+          find kaggle-video-diagnostics -type f -printf '%p (%s bytes)\n' > kaggle-video-diagnostics/file-inventory.txt 2>/dev/null
+          echo "Failure diagnostics collected. No automatic cancellation or duplicate GPU run was requested."
+
+      - name: Preserve video, report and diagnostics
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: kaggle-video-test-submission
-          path: kaggle-video-submit-status.txt
-          if-no-files-found: ignore
-          retention-days: 7
+          name: kaggle-video-acceptance-output
+          path: |
+            kaggle-video-status.txt
+            kaggle-video-download.log
+            kaggle-video-output/
+            kaggle-video-diagnostics/
+            kaggle-video-ffprobe.json
+          if-no-files-found: warn
+          retention-days: 30
