@@ -160,10 +160,28 @@ try:
         MODEL_ID, torch_dtype=torch.float16, variant="fp16",
         use_safetensors=True, token=hf_token
     )
+    # Keep the inference path compatible across Diffusers pipeline versions.
+    # StableVideoDiffusionPipeline 0.36.0 does not expose the older
+    # enable_vae_slicing()/enable_vae_tiling() pipeline helpers; the VAE
+    # module may expose enable_slicing()/enable_tiling() instead.
     pipe.enable_model_cpu_offload()
-    pipe.unet.enable_forward_chunking()
-    pipe.enable_vae_slicing()
-    pipe.enable_vae_tiling()
+    if hasattr(pipe.unet, "enable_forward_chunking"):
+        pipe.unet.enable_forward_chunking()
+        log("UNet forward chunking: enabled")
+    else:
+        log("UNet forward chunking: unavailable; continuing without it")
+
+    vae = getattr(pipe, "vae", None)
+    if vae is not None and hasattr(vae, "enable_slicing"):
+        vae.enable_slicing()
+        log("VAE slicing: enabled")
+    else:
+        log("VAE slicing: unavailable; continuing without it")
+    if vae is not None and hasattr(vae, "enable_tiling"):
+        vae.enable_tiling()
+        log("VAE tiling: enabled")
+    else:
+        log("VAE tiling: unavailable; continuing without it")
 
     image = Image.open(PREPARED).convert("RGB")
     generator = torch.Generator(device="cpu").manual_seed(20261220)
