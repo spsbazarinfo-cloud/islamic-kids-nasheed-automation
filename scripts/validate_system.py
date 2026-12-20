@@ -53,6 +53,15 @@ def main():
     video_push = video_triggers.get("push", {})
     require(video_push.get("paths") == ["kaggle/video-test/**"],
             "Editing the video workflow alone must not trigger a GPU session")
+    video_worker_text = (ROOT / "kaggle" / "video-test" / "worker.py").read_text(encoding="utf-8")
+    require("hasattr(vae, \"enable_slicing\")" in video_worker_text,
+            "SVD worker must feature-detect VAE slicing instead of calling an unsupported pipeline helper")
+    require("hasattr(vae, \"enable_tiling\")" in video_worker_text,
+            "SVD worker must feature-detect VAE tiling instead of calling an unsupported pipeline helper")
+    require("pipe.enable_vae_slicing()" not in video_worker_text and
+            "pipe.enable_vae_tiling()" not in video_worker_text,
+            "SVD worker must not call unavailable VAE pipeline helpers unconditionally")
+
     video_text = (WORKFLOWS / "kaggle-video-clip-test.yml").read_text(encoding="utf-8")
     for needle in ("kaggle kernels push", "kaggle kernels status", "kaggle kernels output",
                    "100*60", "video_created_pending_human_visual_review",
