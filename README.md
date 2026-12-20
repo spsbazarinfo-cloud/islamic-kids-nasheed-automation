@@ -96,3 +96,12 @@ The renderer concatenates the scenes in filename order, scales/crops to 1080×19
 See [Kaggle setup](docs/KAGGLE_SETUP.md), [HeartMuLa integration](docs/HEARTMULA_INTEGRATION.md), [private checkpoint cache setup](docs/HEARTMULA_PRIVATE_CACHE_SETUP.md), [Google Sheets setup](docs/GOOGLE_SHEETS_SETUP.md) and [security](docs/SECURITY.md).
 
 **Production readiness notice:** The complete end-to-end production system is **not yet connected and not ready for daily automatic publishing**. The HeartMuLa sample is usable but still needs normal human listening approval for each generated track; production reference-conditioned scene generation, full MP4 acceptance, Telegram bot integration, social platform OAuth/API publishing, duplicate-post protection and Google Sheets status callbacks must pass before enabling the daily scheduler and automatic publishing.
+
+## Six-scene worker (20 December 2026 update)
+
+A separate six-scene SVD-XT batch worker and manual GitHub Actions workflow have been added under `kaggle/video-production/` and `.github/workflows/kaggle-scene-batch.yml`. It requires six separate, clean, individually approved still images in `assets/scenes/`; it explicitly rejects the family collage as a scene source. The worker creates six silent scene clips and a JSON report. The workflow checks the manifest and all six image files before any Kaggle GPU submission, prevents duplicate active sessions, waits for completion and stores the outputs as a GitHub artifact.
+
+**This stage is intentionally gated and is not yet runnable:** `assets/scenes/scene-manifest.json` currently has `approved: false`, and the six PNG scene stills have not yet been added. Therefore the workflow will stop before submitting any GPU job. Do not mark the manifest approved until each real still has been added and visually reviewed. The separate single-clip acceptance test remains only a technical experiment, not production video proof.
+
+Next acceptance sequence: add and review the six clean stills → approve the manifest → manually run the six-scene workflow → review all six clips → combine approved clips with the complete HeartMuLa audio using the existing renderer → human-review the final MP4. Daily scheduling, Telegram actions and platform publishing remain disabled.
+
