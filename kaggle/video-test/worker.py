@@ -6,7 +6,8 @@ from datetime import datetime, timezone
 
 OUT="/kaggle/working"
 os.makedirs(OUT, exist_ok=True)
-VIDEO=os.path.join(OUT,"t2v_acceptance_clip.mp4")
+VIDEO=os.path.join(OUT,"t2v_acceptance_clip_9x16.mp4")
+SQUARE=os.path.join(OUT,"t2v_acceptance_square_temp.mp4")
 REPORT=os.path.join(OUT,"t2v_acceptance_report.json")
 LOG=os.path.join(OUT,"t2v_acceptance.log")
 report={
@@ -58,7 +59,15 @@ try:
  result=pipe(prompt,num_frames=24,num_inference_steps=25,guidance_scale=7.0)
  frames=result.frames[0]
  if not frames: raise RuntimeError("The text-to-video model returned no frames.")
- export_to_video(frames,VIDEO,fps=8)
+ export_to_video(frames,SQUARE,fps=8)
+ # Convert the model's native square frame to 9:16 without cropping the subject.
+ # A blurred full-frame background fills the portrait canvas; the original frame stays centered.
+ subprocess.run(["ffmpeg","-y","-i",SQUARE,"-filter_complex",
+  "[0:v]split[bg][fg];[bg]scale=450:800:force_original_aspect_ratio=increase,crop=450:800,boxblur=20:10[bg];"
+  "[fg]scale=450:450:force_original_aspect_ratio=decrease[fg];"
+  "[bg][fg]overlay=(W-w)/2:(H-h)/2,format=yuv420p[v]",
+  "-map","[v]","-an","-c:v","libx264","-preset","veryfast","-crf","23","-r","8",
+  "-movflags","+faststart",VIDEO],check=True,timeout=300)
  if not os.path.isfile(VIDEO) or os.path.getsize(VIDEO)<20000:
   raise RuntimeError("MP4 missing or unexpectedly small after export.")
  probe=subprocess.run(["ffprobe","-v","error","-show_entries",
