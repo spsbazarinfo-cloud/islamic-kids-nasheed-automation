@@ -1,157 +1,229 @@
 /**
- * SPS BAZAR — Islamic Kids Nasheed Video Queue
- * Paste this entire file into Extensions > Apps Script in the target Google Sheet.
+ * SPS BAZAR — Islamic Kids Nasheed Studio database + approved-job scheduler.
  *
- * Security: the GitHub token is stored in Script Properties, never in cells.
- * This script only submits a validated job request to GitHub. The production
- * audio/video generation worker is a separate project stage and is not claimed
- * to be active by this intake script.
+ * Sheets are the source of truth. Only rows explicitly marked Approved may
+ * enter the production queue. The two daily triggers dispatch at most one
+ * approved nasheed each (08:00 and 20:00 Asia/Dhaka).
+ *
+ * IMPORTANT: GitHub's current sheet-job-intake workflow only validates and
+ * stores requests. It does NOT yet generate audio/video. Keep the scheduler
+ * disabled until the production workflow is connected and acceptance-tested.
+ * GitHub token is stored only in Script Properties, never in cells.
  */
-
 const SPS = {
   repo: 'spsbazarinfo-cloud/islamic-kids-nasheed-automation',
   eventType: 'sheet_job_requested',
-  queueSheet: 'Video Queue',
-  settingsSheet: 'Settings',
-  headers: [
-    'Job ID', 'Created At', 'Topic / Story', 'Duration (sec)', 'Language',
-    'Story Notes', 'Nasheed Mood', 'Status', 'GitHub Response', 'Output URL'
+  timezone: 'Asia/Dhaka',
+  dailyLimit: 2,
+  sheets: {
+    library: 'Nasheed Library',
+    metadata: 'Platform Metadata',
+    outputs: 'Output Library',
+    settings: 'Settings'
+  },
+  libraryHeaders: [
+    'Nasheed ID', 'Created At', 'Topic / Story', 'Core Lesson', 'Lyrics',
+    'Lyrics SHA256', 'Language', 'Duration (sec)', 'Nasheed Mood',
+    'Approval Status', 'Approved At', 'Production Status', 'GitHub Run ID',
+    'Audio URL', 'Final Output URL', 'Last Error'
   ],
-  statuses: ['Draft', 'Submitted', 'In Progress', 'Review', 'Completed', 'Failed']
+  metadataHeaders: [
+    'Nasheed ID', 'Platform', 'Title', 'Caption / Description',
+    'Hashtags', 'CTA', 'Metadata Status'
+  ],
+  outputHeaders: [
+    'Nasheed ID', 'Platform', 'Aspect Ratio', 'Video URL',
+    'Release URL', 'Review Status', 'Published URL', 'Updated At'
+  ],
+  settingsRows: [
+    ['Setting', 'Value'],
+    ['GitHub repository', 'spsbazarinfo-cloud/islamic-kids-nasheed-automation'],
+    ['Timezone', 'Asia/Dhaka'],
+    ['Daily production target', '2 approved nasheeds'],
+    ['Schedule', '08:00 and 20:00 Bangladesh time'],
+    ['Scheduler status', 'DISABLED until end-to-end production workflow is verified'],
+    ['Important', 'Current GitHub intake validates requests only; it does not generate media.']
+  ]
 };
 
 function onOpen() {
-  SpreadsheetApp.getUi()
-    .createMenu('SPS BAZAR Video Studio')
-    .addItem('১. সেটআপ / Queue তৈরি', 'setupSpsSheet')
+  SpreadsheetApp.getUi().createMenu('SPS BAZAR Nasheed Studio')
+    .addItem('১. ডাটাবেজ সেটআপ / Update sheets', 'setupSpsDatabase')
     .addItem('২. GitHub Token সংরক্ষণ', 'saveGitHubToken')
     .addSeparator()
-    .addItem('নির্বাচিত Row GitHub-এ পাঠান', 'submitSelectedJob')
-    .addItem('নতুন Story Row যোগ করুন', 'addNewJobRow')
+    .addItem('নতুন নাশিদ Row যোগ করুন', 'addNasheedRow')
+    .addItem('নির্বাচিত অনুমোদিত নাশিদ পাঠান', 'dispatchSelectedApprovedNasheed')
+    .addSeparator()
+    .addItem('দৈনিক Scheduler ইনস্টল করুন (সতর্কতা পড়ুন)', 'installDailyScheduler')
+    .addItem('Scheduler বন্ধ করুন', 'removeDailyScheduler')
     .addToUi();
 }
 
-function setupSpsSheet() {
+function setupSpsDatabase() {
   const ss = SpreadsheetApp.getActive();
-  let sh = ss.getSheetByName(SPS.queueSheet) || ss.insertSheet(SPS.queueSheet);
-  if (sh.getLastRow() === 0) {
-    sh.getRange(1, 1, 1, SPS.headers.length).setValues([SPS.headers]);
-    sh.setFrozenRows(1);
-    sh.getRange(1, 1, 1, SPS.headers.length).setFontWeight('bold');
-    sh.setColumnWidths(1, SPS.headers.length, 155);
-    sh.setColumnWidth(3, 260);
-    sh.setColumnWidth(6, 300);
-    sh.setColumnWidth(9, 240);
-  }
-  const durationRule = SpreadsheetApp.newDataValidation()
-    .requireValueInList(['30', '45', '60'], true).setAllowInvalid(false).build();
-  sh.getRange('D2:D1000').setDataValidation(durationRule);
-  const languageRule = SpreadsheetApp.newDataValidation()
-    .requireValueInList(['বাংলা', 'English', 'বাংলা + English'], true).setAllowInvalid(false).build();
-  sh.getRange('E2:E1000').setDataValidation(languageRule);
-  const moodRule = SpreadsheetApp.newDataValidation()
-    .requireValueInList(['মৃদু ও আবেগপূর্ণ', 'আনন্দময় শিশুতোষ', 'শান্ত ও শিক্ষণীয়', 'উদ্দীপনামূলক'], true)
-    .setAllowInvalid(true).build();
-  sh.getRange('G2:G1000').setDataValidation(moodRule);
-
-  let settings = ss.getSheetByName(SPS.settingsSheet) || ss.insertSheet(SPS.settingsSheet);
+  ss.setSpreadsheetTimeZone(SPS.timezone);
+  ensureSheet_(ss, SPS.sheets.library, SPS.libraryHeaders);
+  ensureSheet_(ss, SPS.sheets.metadata, SPS.metadataHeaders);
+  ensureSheet_(ss, SPS.sheets.outputs, SPS.outputHeaders);
+  const settings = ss.getSheetByName(SPS.sheets.settings) || ss.insertSheet(SPS.sheets.settings);
   if (settings.getLastRow() === 0) {
-    settings.getRange(1, 1, 4, 2).setValues([
-      ['Setting', 'Value'],
-      ['GitHub repository', SPS.repo],
-      ['Dispatch event', SPS.eventType],
-      ['Note', 'GitHub token is stored securely in Apps Script Properties, not here.']
-    ]);
+    settings.getRange(1, 1, SPS.settingsRows.length, 2).setValues(SPS.settingsRows);
     settings.setFrozenRows(1);
     settings.autoResizeColumns(1, 2);
   }
-  SpreadsheetApp.getUi().alert(
-    'Queue প্রস্তুত। Video Queue শিটে Topic, Duration, Language ও প্রয়োজনীয় Notes লিখুন।'
-  );
+  const lib = ss.getSheetByName(SPS.sheets.library);
+  setListRule_(lib, 'G2:G2000', ['বাংলা', 'English', 'বাংলা + English']);
+  setListRule_(lib, 'I2:I2000', ['মৃদু ও আবেগপূর্ণ', 'আনন্দময় শিশুতোষ', 'শান্ত ও শিক্ষণীয়', 'উদ্দীপনামূলক']);
+  setListRule_(lib, 'J2:J2000', ['Draft', 'Needs Review', 'Approved', 'Rejected']);
+  setListRule_(lib, 'L2:L2000', ['Not Queued', 'Queued', 'In Progress', 'Audio Ready', 'Video Ready', 'Review', 'Completed', 'Failed']);
+  setListRule_(ss.getSheetByName(SPS.sheets.metadata), 'B2:B5000', ['YouTube Shorts', 'Facebook Reels', 'Instagram Reels', 'TikTok']);
+  setListRule_(ss.getSheetByName(SPS.sheets.metadata), 'G2:G5000', ['Draft', 'Needs Review', 'Approved']);
+  SpreadsheetApp.getUi().alert('ডাটাবেজ প্রস্তুত: Nasheed Library, Platform Metadata, Output Library ও Settings। Approval Status-এ Approved না করা পর্যন্ত কোনো নাশিদ পাঠানো হবে না।');
+}
+
+function ensureSheet_(ss, name, headers) {
+  const sh = ss.getSheetByName(name) || ss.insertSheet(name);
+  if (sh.getLastRow() === 0) {
+    sh.getRange(1, 1, 1, headers.length).setValues([headers]);
+    sh.setFrozenRows(1);
+    sh.getRange(1, 1, 1, headers.length).setFontWeight('bold');
+    sh.setColumnWidths(1, headers.length, 155);
+  }
+  return sh;
+}
+
+function setListRule_(sheet, range, values) {
+  const rule = SpreadsheetApp.newDataValidation().requireValueInList(values, true)
+    .setAllowInvalid(false).build();
+  sheet.getRange(range).setDataValidation(rule);
 }
 
 function saveGitHubToken() {
   const ui = SpreadsheetApp.getUi();
-  const result = ui.prompt(
-    'GitHub Personal Access Token',
-    'Fine-grained token দিন: এই repository-তে Contents: Read and write permission থাকতে হবে (repository_dispatch-এর জন্য)। Token কোনো Sheet cell-এ রাখা হবে না।',
-    ui.ButtonSet.OK_CANCEL
-  );
+  const result = ui.prompt('GitHub Personal Access Token',
+    'Fine-grained token: এই repository-তে Contents: Read and write permission দিন। Token Sheet cell-এ রাখা হবে না।',
+    ui.ButtonSet.OK_CANCEL);
   if (result.getSelectedButton() !== ui.Button.OK) return;
   const token = result.getResponseText().trim();
-  if (!token) {
-    ui.alert('Token খালি রাখা যাবে না।');
-    return;
-  }
+  if (!token) return ui.alert('Token খালি রাখা যাবে না।');
   PropertiesService.getScriptProperties().setProperty('SPS_GITHUB_TOKEN', token);
-  ui.alert('Token Script Properties-এ সংরক্ষিত হয়েছে।');
+  ui.alert('Token Script Properties-এ নিরাপদে সংরক্ষিত হয়েছে।');
 }
 
-function addNewJobRow() {
+function addNasheedRow() {
   const ss = SpreadsheetApp.getActive();
-  const sh = ss.getSheetByName(SPS.queueSheet) || (setupSpsSheet(), ss.getSheetByName(SPS.queueSheet));
+  const sh = ss.getSheetByName(SPS.sheets.library);
+  if (!sh) return SpreadsheetApp.getUi().alert('আগে ডাটাবেজ সেটআপ করুন।');
   const row = Math.max(2, sh.getLastRow() + 1);
-  const id = 'SPS-' + Utilities.formatDate(new Date(), 'UTC', 'yyyyMMdd-HHmmss');
-  sh.getRange(row, 1, 1, SPS.headers.length).setValues([[
-    id, new Date(), '', 30, 'বাংলা', '', 'মৃদু ও আবেগপূর্ণ', 'Draft', '', ''
-  ]]);
+  const id = 'NAS-' + Utilities.formatDate(new Date(), SPS.timezone, 'yyyyMMdd-HHmmss') + '-' + Utilities.getUuid().slice(0, 4).toUpperCase();
+  const values = [id, new Date(), '', '', '', '', 'বাংলা', 42, 'মৃদু ও আবেগপূর্ণ', 'Draft', '', 'Not Queued', '', '', '', ''];
+  sh.getRange(row, 1, 1, values.length).setValues([values]);
   sh.setActiveRange(sh.getRange(row, 3));
 }
 
-function submitSelectedJob() {
-  const ui = SpreadsheetApp.getUi();
+function dispatchSelectedApprovedNasheed() {
   const sh = SpreadsheetApp.getActiveSheet();
-  if (sh.getName() !== SPS.queueSheet) {
-    ui.alert('প্রথমে Video Queue শিটে যে Job পাঠাতে চান, সেই Row নির্বাচন করুন।');
-    return;
-  }
+  if (sh.getName() !== SPS.sheets.library) return SpreadsheetApp.getUi().alert('Nasheed Library থেকে একটি Row নির্বাচন করুন।');
   const row = sh.getActiveRange().getRow();
-  if (row < 2) {
-    ui.alert('Header নয়, একটি Job Row নির্বাচন করুন।');
-    return;
-  }
-  const values = sh.getRange(row, 1, 1, SPS.headers.length).getValues()[0];
-  const [jobId, createdAt, topic, duration, language, notes, mood, status] = values;
-  if (!topic || !String(topic).trim()) return ui.alert('Topic / Story লিখুন।');
-  if (![30, 45, 60].includes(Number(duration))) return ui.alert('Duration 30, 45 অথবা 60 হতে হবে।');
-  if (status === 'Submitted' || status === 'In Progress' || status === 'Completed') {
-    return ui.alert('এই Job আগে পাঠানো হয়েছে বা ইতিমধ্যে প্রক্রিয়াধীন।');
-  }
-  const token = PropertiesService.getScriptProperties().getProperty('SPS_GITHUB_TOKEN');
-  if (!token) return ui.alert('প্রথমে Menu থেকে “GitHub Token সংরক্ষণ” করুন।');
+  if (row < 2) return SpreadsheetApp.getUi().alert('একটি নাশিদ Row নির্বাচন করুন।');
+  const result = dispatchRow_(sh, row, false);
+  SpreadsheetApp.getUi().alert(result.message);
+}
 
-  const id = jobId || ('SPS-' + Utilities.getUuid().slice(0, 8));
+/** Install only after production worker is connected and end-to-end tested. */
+function installDailyScheduler() {
+  const ui = SpreadsheetApp.getUi();
+  const answer = ui.alert('Scheduler এখনো চালু করা নিরাপদ নয়',
+    'বর্তমান GitHub workflow শুধু request validate করে; অডিও/ভিডিও তৈরি করে না। Production worker যুক্ত ও পরীক্ষা না হওয়া পর্যন্ত দৈনিক trigger ইনস্টল করবেন না।',
+    ui.ButtonSet.OK_CANCEL);
+  if (answer !== ui.Button.OK) return;
+  ui.alert('Scheduler ইনস্টল করা হয়নি। Production integration সম্পন্ন হলে এই নিরাপত্তা-গেট সরানো হবে।');
+}
+
+function removeDailyScheduler() {
+  ScriptApp.getProjectTriggers().forEach(t => {
+    if (t.getHandlerFunction() === 'dispatchNextApprovedNasheed') ScriptApp.deleteTrigger(t);
+  });
+  SpreadsheetApp.getUi().alert('Nasheed scheduler triggers সরানো হয়েছে।');
+}
+
+/** Reserved handler for the two daily time triggers after production go-live. */
+function dispatchNextApprovedNasheed() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(1000)) return;
+  try {
+    const today = Utilities.formatDate(new Date(), SPS.timezone, 'yyyy-MM-dd');
+    const props = PropertiesService.getScriptProperties();
+    const key = 'SPS_DISPATCH_COUNT_' + today;
+    const count = Number(props.getProperty(key) || 0);
+    if (count >= SPS.dailyLimit) return;
+    const sh = SpreadsheetApp.getActive().getSheetByName(SPS.sheets.library);
+    if (!sh || sh.getLastRow() < 2) return;
+    const rows = sh.getRange(2, 1, sh.getLastRow() - 1, SPS.libraryHeaders.length).getValues();
+    for (let i = 0; i < rows.length; i++) {
+      if (rows[i][9] === 'Approved' && (!rows[i][11] || rows[i][11] === 'Not Queued')) {
+        const result = dispatchRow_(sh, i + 2, true);
+        if (result.ok) props.setProperty(key, String(count + 1));
+        return;
+      }
+    }
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function dispatchRow_(sh, row, scheduled) {
+  const values = sh.getRange(row, 1, 1, SPS.libraryHeaders.length).getValues()[0];
+  const [id, createdAt, topic, lesson, lyrics, oldHash, language, duration, mood, approval, approvedAt, productionStatus] = values;
+  if (approval !== 'Approved') return {ok: false, message: 'এই নাশিদ Approved নয়। আগে Approval Status = Approved করুন।'};
+  if (!id || !topic || !lyrics) return {ok: false, message: 'Nasheed ID, Topic এবং সম্পূর্ণ Lyrics পূরণ করুন।'};
+  if (![30, 42, 45, 50].includes(Number(duration))) return {ok: false, message: 'Duration 30, 42, 45 অথবা 50 সেকেন্ড হতে হবে।'};
+  if (['Queued', 'In Progress', 'Audio Ready', 'Video Ready', 'Review', 'Completed'].includes(productionStatus)) {
+    return {ok: false, message: 'এই নাশিদ ইতিমধ্যে Queue-তে আছে বা প্রক্রিয়াধীন।'};
+  }
+  const hash = sha256_(String(lyrics).trim());
+  const duplicate = findDuplicateLyrics_(sh, row, hash);
+  if (duplicate) return {ok: false, message: 'একই Lyrics আগে Nasheed ID ' + duplicate + '-তে আছে। নতুন নাশিদ পাঠানো হয়নি।'};
+  const token = PropertiesService.getScriptProperties().getProperty('SPS_GITHUB_TOKEN');
+  if (!token) return {ok: false, message: 'প্রথমে GitHub Token সংরক্ষণ করুন।'};
   const payload = {
-    job_id: id,
-    topic: String(topic).trim(),
-    duration_seconds: Number(duration),
-    language: String(language || 'বাংলা'),
-    story_notes: String(notes || ''),
+    job_id: String(id), topic: String(topic).trim(), core_lesson: String(lesson || ''),
+    lyrics: String(lyrics).trim(), lyrics_sha256: hash,
+    duration_seconds: Number(duration), language: String(language || 'বাংলা'),
     nasheed_mood: String(mood || 'মৃদু ও আবেগপূর্ণ'),
-    requested_at: new Date().toISOString(),
-    source: 'google_sheets'
+    approval_status: 'Approved', approved_at: approvedAt ? new Date(approvedAt).toISOString() : new Date().toISOString(),
+    requested_at: new Date().toISOString(), source: 'google_sheets',
+    scheduled_dispatch: Boolean(scheduled), platform_targets: ['YouTube Shorts', 'Facebook Reels', 'Instagram Reels', 'TikTok']
   };
-  const url = 'https://api.github.com/repos/' + SPS.repo + '/dispatches';
-  const response = UrlFetchApp.fetch(url, {
-    method: 'post',
-    contentType: 'application/json',
-    headers: {
-      Authorization: 'Bearer ' + token,
-      Accept: 'application/vnd.github+json',
-      'X-GitHub-Api-Version': '2022-11-28'
-    },
-    payload: JSON.stringify({ event_type: SPS.eventType, client_payload: payload }),
+  const response = UrlFetchApp.fetch('https://api.github.com/repos/' + SPS.repo + '/dispatches', {
+    method: 'post', contentType: 'application/json',
+    headers: {Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28'},
+    payload: JSON.stringify({event_type: SPS.eventType, client_payload: payload}),
     muteHttpExceptions: true
   });
   const code = response.getResponseCode();
   if (code === 204) {
-    sh.getRange(row, 1).setValue(id);
-    sh.getRange(row, 8).setValue('Submitted');
-    sh.getRange(row, 9).setValue('GitHub গ্রহণ করেছে — ' + new Date().toISOString());
-    ui.alert('Job request GitHub-এ পৌঁছেছে। এটি এখন intake/validation পর্যায়ে। AI audio/video তৈরি সম্পন্ন হয়েছে—এমন নয়।');
-  } else {
-    sh.getRange(row, 8).setValue('Failed');
-    sh.getRange(row, 9).setValue('HTTP ' + code + ': ' + response.getContentText().slice(0, 500));
-    ui.alert('GitHub request ব্যর্থ: HTTP ' + code + '\nToken permission ও repository access যাচাই করুন।');
+    sh.getRange(row, 6).setValue(hash);
+    sh.getRange(row, 11).setValue(approvedAt || new Date());
+    sh.getRange(row, 12).setValue('Queued');
+    sh.getRange(row, 13).setValue('GitHub intake accepted — ' + new Date().toISOString());
+    return {ok: true, message: 'GitHub intake request গ্রহণ করেছে। এটি এখনো Media generation completion নয়।'};
   }
+  sh.getRange(row, 16).setValue('HTTP ' + code + ': ' + response.getContentText().slice(0, 400));
+  return {ok: false, message: 'GitHub request ব্যর্থ: HTTP ' + code};
+}
+
+function findDuplicateLyrics_(sh, currentRow, hash) {
+  if (sh.getLastRow() < 2) return '';
+  const data = sh.getRange(2, 1, sh.getLastRow() - 1, SPS.libraryHeaders.length).getValues();
+  for (let i = 0; i < data.length; i++) {
+    const sheetRow = i + 2;
+    if (sheetRow !== currentRow && data[i][5] === hash) return data[i][0];
+  }
+  return '';
+}
+
+function sha256_(value) {
+  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, value, Utilities.Charset.UTF_8);
+  return bytes.map(b => ('0' + ((b + 256) % 256).toString(16)).slice(-2)).join('');
 }
