@@ -8,6 +8,7 @@ A staged automation project for original Bengali Islamic children's nasheeds and
 - The approved family reference sheet is stored at `assets/Refferance Pic.png`; the asset README documents its use.
 - The current generation workflow is manual-only, validates credentials and refuses duplicate active sessions.
 - The legacy generic Kaggle GPU workflow is disabled to prevent bypassing the guarded generation path.
+- A manual GitHub Actions FFmpeg renderer is now implemented; it assembles reviewed scene MP4 clips with the full nasheed audio, exports 1080×1920 at 30 fps and validates the result.
 - No complete end-to-end Bengali nasheed MP4 has yet been generated and human-reviewed.
 - The separate text-to-video acceptance test is only a model experiment; it is not the production video pipeline.
 
@@ -58,10 +59,20 @@ The first worker run needs at least 34 GiB free in `/tmp`, two visible CUDA GPUs
 | Persistent model cache | Implemented in worker; first successful cache upload not yet verified |
 | Lyrics generation | Not connected |
 | Image/scene generation | Not connected |
-| Video rendering and final MP4 | Not connected |
-| End-to-end automatic production | Not ready |
+| FFmpeg rendering and final MP4 acceptance | Implemented; awaiting scene clips and first real render |
+| End-to-end automatic production | Not ready; scene generation and transfer are not connected |
 
 Google Sheets intake currently does **not** launch audio/video generation. Do not mark a job Completed until its final audio and MP4 exist, the duration is 30–50 seconds, and it passes human review.
+
+## Manual final rendering (new)
+
+The **Render approved nasheed Short** workflow is a manually launched final-editing stage. Supply the GitHub Actions run ID that contains the source artifact, its artifact name, and a unique video ID. The source artifact must include:
+- one complete MP3 file (30–50 seconds), and
+- one or more reviewed `scene-*.mp4` clips whose combined duration covers the complete audio.
+
+The renderer concatenates the scenes in filename order, scales/crops to 1080×1920, 30 fps, muxes the full audio, runs FFprobe acceptance checks, uploads a 30-day workflow artifact and creates a versioned GitHub Release backup. It does not loop scenes, invent missing visuals, shorten/pad the nasheed, or publish to social platforms. A render can pass technical checks and still require human review for story quality, lip/action continuity and character identity.
+
+**Current limitation:** the existing Kaggle HeartMuLa output workflow retrieves an MP3, but the production scene-generation worker is not connected and does not yet provide the required reviewed scene MP4 clips. Therefore the new renderer is implemented but cannot produce a complete Short until those clips are supplied in the source artifact. Do not launch the render workflow against the current audio-only artifact expecting success.
 
 ## Main workflows
 
@@ -69,5 +80,6 @@ Google Sheets intake currently does **not** launch audio/video generation. Do no
 - [Kaggle GPU session status check](.github/workflows/kaggle-status-check.yml)
 - [HeartMuLa CPU-only preflight](.github/workflows/heartmula-preflight.yml)
 - [Google Sheets intake](.github/workflows/sheet-job-intake.yml)
+- [Render approved nasheed Short](.github/workflows/render-approved-short.yml)
 
 See [Kaggle setup](docs/KAGGLE_SETUP.md), [HeartMuLa integration](docs/HEARTMULA_INTEGRATION.md), [private checkpoint cache setup](docs/HEARTMULA_PRIVATE_CACHE_SETUP.md), [Google Sheets setup](docs/GOOGLE_SHEETS_SETUP.md) and [security](docs/SECURITY.md).
