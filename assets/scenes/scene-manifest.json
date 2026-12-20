@@ -1,13 +1,79 @@
 {
   "approved": false,
-  "format": "six clean individual landscape stills; 16:9 preferred; one coherent scene per image",
-  "notes": "The family collage is an identity guide only, never a scene image. Review each still before setting approved=true.",
+  "project_type": "original_bengali_islamic_kids_nasheed",
+  "nasheed": {
+    "nasheed_id": "SET_FROM_APPROVED_SHEET_ROW",
+    "topic": "SET_FROM_APPROVED_NASHEED_TOPIC",
+    "core_lesson": "SET_FROM_APPROVED_LYRICS",
+    "language": "bn",
+    "lyrics_sha256": "SET_FROM_APPROVED_LYRICS_HASH",
+    "audio_file": "audio.mp3",
+    "audio_duration_seconds": null,
+    "audio_approved": false
+  },
+  "planning_rules": [
+    "Every scene must illustrate a specific meaning, action, or emotional beat from the approved lyrics.",
+    "Scene timing must be mapped to the final approved audio timeline, not to a generic fixed story.",
+    "Do not reuse the same family-help story for every nasheed; choose settings and actions from each nasheed topic.",
+    "The recurring family characters are a channel identity anchor, not a requirement to show all characters in every scene.",
+    "Never create or animate scenes before the lyrics and audio are approved."
+  ],
+  "format": "six clean individual landscape stills; 16:9 preferred; one coherent scene per image; final edit is vertical 9:16",
+  "notes": "This is a gated template, not a ready-to-run job. Replace all SET_ fields with the approved Nasheed Library row, add exact lyric anchors and audio timings, create six clean stills, review them, then approve. The family collage is an identity guide only, never a scene image.",
   "scenes": [
-    {"file":"scene-01.png","approved":false,"action":"Visual hook: daughter notices a family member needs help."},
-    {"file":"scene-02.png","approved":false,"action":"Mother gently guides the daughter toward a kind action."},
-    {"file":"scene-03.png","approved":false,"action":"Daughter offers help with a simple household task."},
-    {"file":"scene-04.png","approved":false,"action":"Father responds warmly and models gratitude."},
-    {"file":"scene-05.png","approved":false,"action":"Family shares a calm, joyful moment together."},
-    {"file":"scene-06.png","approved":false,"action":"Gentle closing image matching the nasheed ending."}
+    {
+      "file": "scene-01.png",
+      "approved": false,
+      "start_seconds": null,
+      "end_seconds": null,
+      "lyric_anchor": "EXACT_APPROVED_LYRIC_OR_PHRASE",
+      "visual_meaning": "Show the central topic or lesson immediately in a clear visual hook.",
+      "action": "Create one specific visible action that expresses the opening lyric; derive the setting, props and characters from this nasheed topic."
+    },
+    {
+      "file": "scene-02.png",
+      "approved": false,
+      "start_seconds": null,
+      "end_seconds": null,
+      "lyric_anchor": "EXACT_APPROVED_LYRIC_OR_PHRASE",
+      "visual_meaning": "Make the lyric meaning understandable through an everyday action.",
+      "action": "Show the next lyric idea as one simple, believable action; avoid repeating scene 1."
+    },
+    {
+      "file": "scene-03.png",
+      "approved": false,
+      "start_seconds": null,
+      "end_seconds": null,
+      "lyric_anchor": "EXACT_APPROVED_LYRIC_OR_PHRASE",
+      "visual_meaning": "Show the child learning or practising the lesson.",
+      "action": "Show a new action directly tied to this lyric phrase and the nasheed's core lesson."
+    },
+    {
+      "file": "scene-04.png",
+      "approved": false,
+      "start_seconds": null,
+      "end_seconds": null,
+      "lyric_anchor": "EXACT_APPROVED_LYRIC_OR_PHRASE",
+      "visual_meaning": "Develop the emotional or spiritual meaning of the nasheed.",
+      "action": "Show a fresh emotional beat or meaningful response that follows the lyrics."
+    },
+    {
+      "file": "scene-05.png",
+      "approved": false,
+      "start_seconds": null,
+      "end_seconds": null,
+      "lyric_anchor": "EXACT_APPROVED_LYRIC_OR_PHRASE",
+      "visual_meaning": "Show the positive result of applying the lesson.",
+      "action": "Show a satisfying result that is specific to this nasheed, not a generic family pose."
+    },
+    {
+      "file": "scene-06.png",
+      "approved": false,
+      "start_seconds": null,
+      "end_seconds": null,
+      "lyric_anchor": "EXACT_APPROVED_LYRIC_OR_PHRASE",
+      "visual_meaning": "Resolve the final lyric and musical phrase naturally.",
+      "action": "Create a gentle final image that matches the actual ending of the approved audio."
+    }
   ]
 }
