@@ -52,7 +52,7 @@ def main():
 
     for needle in ("kaggle kernels status", "QUEUED", "RUNNING",
                    "CANCEL_REQUESTED", "kaggle kernels push",
-                   "kaggle-api-credentials", "access_token"):
+                   "kaggle-api-credentials", "KAGGLE_API_TOKEN"):
         require(needle in gen_text, f"Generation safety gate missing: {needle}")
 
     require("kaggle kernels push" not in status_text,
