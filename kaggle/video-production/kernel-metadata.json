@@ -1,0 +1,13 @@
+{
+  "id": "spsbazar/islamic-kids-nasheed-scene-batch",
+  "title": "islamic-kids-nasheed-scene-batch",
+  "code_file": "worker.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "dataset_sources": [
+    "spsbazar/kaggle-api-credentials"
+  ]
+}
