@@ -26,6 +26,7 @@ def main():
     legacy = load_workflow("kaggle-worker.yml")
     load_workflow("sheet-job-intake.yml")
     render_workflow = load_workflow("render-approved-short.yml")
+    video_workflow = load_workflow("kaggle-video-clip-test.yml")
 
     # No workflow that can submit a Kaggle kernel may start from a normal push.
     for name, workflow in (
@@ -44,6 +45,21 @@ def main():
             "Status check must remain manually launched")
     require("workflow_dispatch" in preflight.get("on", {}),
             "Preflight must remain manually launched")
+
+    # Video acceptance may auto-submit only when its worker/reference inputs change.
+    video_triggers = video_workflow.get("on", {})
+    require(isinstance(video_triggers, dict) and "workflow_dispatch" in video_triggers,
+            "Video acceptance must support manual launch")
+    video_push = video_triggers.get("push", {})
+    require(video_push.get("paths") == ["kaggle/video-test/**"],
+            "Editing the video workflow alone must not trigger a GPU session")
+    video_text = (WORKFLOWS / "kaggle-video-clip-test.yml").read_text(encoding="utf-8")
+    for needle in ("kaggle kernels push", "kaggle kernels status", "kaggle kernels output",
+                   "100*60", "video_created_pending_human_visual_review",
+                   "ffprobe", "720x1280", "actions/upload-artifact@v6",
+                   "Kaggle worker ended in an error/cancelled state"):
+        require(needle in video_text, f"Video acceptance collection/validation missing: {needle}")
+
 
     gen_text = (WORKFLOWS / "heartmula-generation.yml").read_text(encoding="utf-8")
     status_text = (WORKFLOWS / "kaggle-status-check.yml").read_text(encoding="utf-8")
@@ -122,6 +138,7 @@ def main():
     print("Sheets intake range and FFprobe rendered-video acceptance gate are present.")
     print("Approved family reference image is configured.")
     print("Manual FFmpeg renderer, MP4 validator and GitHub Release backup workflow are present.")
+    print("Video acceptance waits for Kaggle, downloads MP4/report, validates with FFprobe, and preserves diagnostics.")
     print("Renderer requires both nasheed audio and reviewed scene MP4 clips; it never fabricates missing scenes.")
     print("End-to-end media pipeline remains gated pending real scene assets and human output review.")
 
