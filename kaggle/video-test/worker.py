@@ -173,13 +173,19 @@ try:
 
     vae = getattr(pipe, "vae", None)
     if vae is not None and hasattr(vae, "enable_slicing"):
-        vae.enable_slicing()
-        log("VAE slicing: enabled")
+        try:
+            vae.enable_slicing()
+            log("VAE slicing: enabled")
+        except (NotImplementedError, AttributeError) as exc:
+            log(f"VAE slicing: unsupported by {type(vae).__name__}; continuing without it ({exc})")
     else:
         log("VAE slicing: unavailable; continuing without it")
     if vae is not None and hasattr(vae, "enable_tiling"):
-        vae.enable_tiling()
-        log("VAE tiling: enabled")
+        try:
+            vae.enable_tiling()
+            log("VAE tiling: enabled")
+        except (NotImplementedError, AttributeError) as exc:
+            log(f"VAE tiling: unsupported by {type(vae).__name__}; continuing without it ({exc})")
     else:
         log("VAE tiling: unavailable; continuing without it")
 
