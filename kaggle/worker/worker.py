@@ -195,7 +195,7 @@ try:
         kaggle_env["KAGGLE_CONFIG_DIR"] = "/tmp/kaggle-config"
         run([sys.executable, "-m", "uv", "python", "install", "3.11"],
             timeout=600, label="Install isolated Python 3.11 for Kaggle dataset upload")
-        run([sys.executable, "-m", "uv", "venv", "--python", "3.11", KAGGLE_ENV_DIR],
+        run([sys.executable, "-m", "uv", "venv", "--python", "3.11", "--seed", KAGGLE_ENV_DIR],
             timeout=180, label="Create isolated Kaggle CLI environment")
         kaggle_cli = os.path.join(KAGGLE_ENV_DIR, "bin", "kaggle")
         run([os.path.join(KAGGLE_ENV_DIR, "bin", "python"), "-m", "pip",
