@@ -25,6 +25,7 @@ def main():
     preflight = load_workflow("heartmula-preflight.yml")
     legacy = load_workflow("kaggle-worker.yml")
     load_workflow("sheet-job-intake.yml")
+    render_workflow = load_workflow("render-approved-short.yml")
 
     # No workflow that can submit a Kaggle kernel may start from a normal push.
     for name, workflow in (
@@ -97,6 +98,22 @@ def main():
     require("not yet" in readme_text.lower() and "not ready" in readme_text.lower(),
             "README must disclose the unverified / incomplete production state")
 
+    render_triggers = render_workflow.get("on", {})
+    require(isinstance(render_triggers, dict) and "workflow_dispatch" in render_triggers,
+            "Render workflow must be manually launched")
+    require("push" not in render_triggers and "pull_request" not in render_triggers,
+            "Render workflow must not auto-run on repository changes")
+    render_text = (WORKFLOWS / "render-approved-short.yml").read_text(encoding="utf-8")
+    renderer_text = (ROOT / "scripts" / "render_nasheed_short.py").read_text(encoding="utf-8")
+    for needle in ("source_run_id", "artifact_name", "video_id", "gh run download",
+                   "actions: read", "contents: write", "gh release create",
+                   "No reviewed scene-*.mp4 clips found"):
+        require(needle in render_text, f"Render workflow safety/backup requirement missing: {needle}")
+    for needle in ("ffmpeg", "ffprobe", "1080, 1920, 30", "MIN_SECONDS = 30.0",
+                   "MAX_SECONDS = 50.0", "will not loop or freeze frames",
+                   "validate_rendered_short.py", "RENDER_ACCEPTANCE=FAIL"):
+        require(needle in renderer_text, f"Renderer acceptance requirement missing: {needle}")
+
     print("SYSTEM_VALIDATION=PASS")
     print("Kaggle submission workflows are manual-only.")
     print("Legacy duplicate worker is disabled.")
@@ -104,7 +121,9 @@ def main():
     print("Nasheed Shorts duration policy: 30–50 seconds; 42-second target.")
     print("Sheets intake range and FFprobe rendered-video acceptance gate are present.")
     print("Approved family reference image is configured.")
-    print("End-to-end media pipeline remains gated pending real output review.")
+    print("Manual FFmpeg renderer, MP4 validator and GitHub Release backup workflow are present.")
+    print("Renderer requires both nasheed audio and reviewed scene MP4 clips; it never fabricates missing scenes.")
+    print("End-to-end media pipeline remains gated pending real scene assets and human output review.")
 
 if __name__ == "__main__":
     try:
