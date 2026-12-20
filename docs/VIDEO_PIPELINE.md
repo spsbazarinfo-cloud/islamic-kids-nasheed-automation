@@ -1,84 +1,67 @@
 # Production video pipeline contract
 
-## Output architecture
+## Core principle: the nasheed drives the video
 
-**Audio and video are generated as separate assets.** The renderer is the only stage that combines them into the final MP4.
+This is an **automated Bengali Islamic children's nasheed production system**, not a generic family-video generator. Each Short must be built around one original, approved nasheed. The topic, lesson, lyrics, vocal delivery, musical phrases, scene actions and ending must all tell the same story.
 
-1. Story/lyrics planner creates a timed scene plan from the approved Bengali lyrics and the final audio duration.
-2. HeartMuLa generates one complete standalone nasheed file: `audio.mp3`. It is listened to and approved separately. The audio must be 30–50 seconds; target 42 seconds.
-3. Visual planner creates individual scene prompts and a continuity checklist. The family reference image `assets/Refferance Pic.png` is supplied to every image/video generation request when the model supports reference conditioning.
-4. A still-image approval step checks each scene's composition, cast and character continuity before animation.
-5. Scene generator produces separate silent video clips named `scene-01.mp4`, `scene-02.mp4`, etc. Each clip is a visual beat; it must not contain a replacement soundtrack. Clips are reviewed before being accepted.
-6. GitHub Actions downloads the audio and reviewed clips as one source artifact and runs the FFmpeg renderer.
-7. Renderer orders clips by filename, concatenates them, fits/crops to 1080x1920, 30 fps, then muxes the complete MP3. It validates streams, dimensions and duration, stores an artifact and creates a GitHub Release backup.
-8. Human review checks story flow, Bengali audio, visual defects, character continuity and ending before any publishing.
+Do not reuse a fixed six-scene family-help story for every upload. The family characters are the channel's recurring visual identity; each nasheed gets its own storyboard derived from its approved topic and lyrics.
 
-## Recommended scene design for a 42-second Short
+## End-to-end production order
 
-Use approximately five or six clips, with timings adapted to the actual lyrics. This is a storyboard template, not a requirement to force every song into the same sequence.
+1. **Topic and lesson:** select one age-appropriate Islamic/family learning topic and one clear takeaway. Avoid repeating recently used topics.
+2. **Original Bengali lyrics:** create a complete, singable lyric with a memorable hook, simple child-friendly language, coherent rhyme/rhythm and a natural ending. Store the exact lyrics and SHA-256 in Nasheed Library. Check exact duplicates and, when available, semantic similarity. Never copy an existing nasheed, melody, singer or voice identity.
+3. **Human lyric approval:** no audio or visuals are generated until the lyrics are approved.
+4. **Complete nasheed audio:** HeartMuLa generates one standalone Bengali nasheed MP3 from the approved lyrics and style brief. Target 40–45 seconds (allowed 30–50 seconds). Validate file and duration, then listen for exact lyric fidelity, pronunciation, vocal clarity, musical quality, unwanted instruments and a clean ending. A technically valid MP3 is not automatically an approved nasheed.
+5. **Audio timeline and storyboard:** measure the approved audio and map lyric phrases, vocal pauses and musical transitions to timestamped visual beats. Each scene must include its exact lyric anchor, meaning, start/end time, distinct action and continuity notes. Scene lengths follow the audio—not a fixed template.
+6. **Scene stills:** create one clean still for each visual beat. Use the approved recurring family reference when supported, but choose characters, props, location and action to match the current nasheed topic. Do not force the same characters into every shot.
+7. **Still approval:** check that every still accurately illustrates its lyric, is Islamic/family appropriate, has readable composition and preserves recurring character identity. Reject unrelated, repeated or generic scenes.
+8. **Silent scene animation:** animate approved stills into separate silent MP4 clips. Each clip corresponds to its own audio time range. The current SVD-XT worker is an experimental still-to-video worker; it does not understand Bengali lyrics or prompts. It can only animate the approved still supplied to it. Therefore lyric relevance must be established in the storyboard and still before animation. Do not describe SVD-XT as a lyric-aware generator.
+9. **Final edit and synchronization:** arrange clips in timestamp order, fit/crop to 1080×1920, 30 fps, and mux the complete approved MP3. Use scene boundaries and transitions that follow the musical phrases. Do not stretch, loop, freeze, trim lyrics or add unrelated filler. If the clips do not cover the audio, fail safely.
+10. **Technical and human review:** validate duration (30–50 sec), vertical 9:16, MP4, audio/video streams and sync. Human review checks lyrics, pronunciation, lesson, scene relevance, character continuity, visual defects and natural musical ending.
+11. **Backup and publish:** preserve each accepted revision in a GitHub Release. Publish only after the configured approval gate and platform-specific metadata checks.
 
-| Scene | Approx. timing | Purpose |
-|---|---:|---|
-| 01 | 0–5 s | Visual hook: immediately understandable family moment |
-| 02 | 5–12 s | Establish the everyday situation and main character action |
-| 03 | 12–20 s | Show the lesson through a clear action, not a lecture |
-| 04 | 20–29 s | Family interaction / emotional response |
-| 05 | 29–37 s | Positive result and memorable visual beat |
-| 06 | 37–42 s | Gentle resolution matching the musical ending |
+## Scene planning contract
 
-For a 30–50 second track, adjust the scene count and durations to cover the whole song. Prefer 5–9 seconds per clip. A scene can be longer if its action remains visually engaging. Do not add filler, random cutaways or unrelated stock footage.
+A 42-second Short may use around five or six visual beats, but scene count and timing must be derived from the actual song. Every scene plan must include:
+- Nasheed ID and approved lyrics SHA-256;
+- exact lyric phrase/anchor;
+- audio start and end timestamps;
+- the meaning that the visual should communicate;
+- one distinct visible action;
+- setting, cast and props selected for the topic;
+- recurring-character reference and continuity notes;
+- review/approval status.
 
-## Clip generation rules
+The six-scene manifest under `assets/scenes/scene-manifest.json` is a gated starter template only. It contains placeholders, not an approved production storyboard. Replace them from the approved nasheed and measured audio before creating images. A generic scene plan is not reusable as final content.
 
-- Cast: father, mother and young daughter only unless the story explicitly requires otherwise.
-- Visual style: polished realistic 3D South Asian Muslim family storytelling; warm natural light; modest blue/cream wardrobe palette; vertical 9:16.
+## Visual identity and clip rules
+
+- Recurring cast: father, mother and young daughter; use only when relevant to the lyric.
+- Style: polished, family-friendly 3D South Asian Muslim storytelling; warm natural light; modest blue/cream palette.
 - One main action per clip; stable camera and readable body language.
-- Reuse the approved reference sheet for every scene when supported by the selected model. A text-only model cannot guarantee face identity; do not claim that it does.
-- Prefer image-to-video/reference-conditioned generation over unrelated text-to-video generations. First create and approve stills, then animate.
-- No generated text, captions, logos, watermarks, random lettering or unwanted extra characters.
-- Scene files should be silent, 1080x1920 preferred, 24–30 fps, H.264 MP4. If the model exports another size, the renderer normalizes it to 1080x1920.
-- Every clip must be inspected. Reject face drift, malformed hands, flicker, duplicate limbs, inconsistent clothing, wrong cast or unrelated actions.
-- The final renderer now performs a technical scene gate before concatenation: exactly one video stream per clip, no embedded audio, 1–15 seconds per clip, and at least 256×256 source resolution. It records each accepted clip's source properties in the render report. This is a technical check, not an automatic visual-quality approval.
-- Do not use the experimental `damo-vilab/text-to-video-ms-1.7b` 256x256 test worker as production output. It is not reference-conditioned and does not satisfy the visual quality or identity requirements.
+- Reuse the approved reference sheet for recurring characters when supported. A text-only or non-conditioned model cannot guarantee exact face identity.
+- No generated text, captions, logos, watermarks, random lettering or unrelated stock footage.
+- Scene clips are silent; the complete approved nasheed is added once at final render.
+- Every clip must be inspected for face drift, malformed hands, flicker, duplicate limbs, inconsistent clothing and lyric mismatch.
+- The final renderer's technical scene gate (one video stream, no embedded audio, 1–15 seconds, minimum 256×256) is only a file check, not visual approval.
 
 ## Artifact contract
 
-The source GitHub Actions artifact supplied to `Render approved nasheed Short` must contain:
-- exactly one approved complete `audio.mp3` (or one MP3 with another name);
-- at least one approved silent scene MP4 named `scene-01.mp4`, `scene-02.mp4`, etc.;
-- optional `scene-plan.json` and `review-report.json` for traceability.
+The source artifact for the final renderer must contain:
+- exactly one approved complete `audio.mp3`;
+- approved silent scene clips named `scene-01.mp4`, `scene-02.mp4`, etc.;
+- a `scene-plan.json` with lyric anchors and audio time ranges;
+- a `review-report.json` recording audio, lyric and visual approvals.
 
-The combined scene duration must cover the entire audio. The renderer will not loop clips, freeze frames, synthesize missing scenes, trim the audio or add an automatic soundtrack. Missing scenes or invalid duration must fail safely.
+The scene clips together must cover the entire audio duration. The renderer must not silently loop clips, freeze frames, synthesize missing scenes, trim the audio or pad the video. Missing scenes or invalid duration must fail safely.
 
 ## Current implementation status
 
-- Video acceptance test: a test clip was generated in the earlier isolated Kaggle video test; this confirms that the experimental video worker produced a clip, not that production-quality reference-consistent scenes are ready.
-- Separate audio generation: HeartMuLa worker and acceptance workflow exist. A Bengali acceptance MP3 was generated, technically validated and listened to by the owner; feedback was usable, with vocal clarity still improvable. Per-track listening approval remains required.
-- Final render/mux: implemented and contract-validated in GitHub Actions.
-- Scene planning and reference asset/bible: documented.
-- Production image/video generation and its artifact upload: **not yet connected**. The old 256x256 text-to-video test is not suitable.
-- Full end-to-end MP4: **not yet produced and human-reviewed**.
+- HeartMuLa Bengali acceptance audio: a valid 30-second MP3 was generated and listened to; user feedback was usable, with vocal clarity still improvable. This is not proof that every new lyric will sing accurately.
+- Lyrics database and approval foundation: implemented in Google Sheets; automatic lyric writing/similarity review is not fully connected.
+- FFmpeg render/mux and final MP4 technical validator: implemented; first full production nasheed MP4 has not yet been human-reviewed.
+- SVD-XT still-to-video batch worker: experimental and gated; it does not understand lyrics or generate storyboards.
+- Scene still generation, lyric/audio-timed storyboard automation and end-to-end artifact handoff: not yet production-connected.
+- Daily two-per-day scheduler, Telegram bot and auto-publishing: intentionally disabled until the complete pipeline passes acceptance.
 
-Do not launch Kaggle GPU generation until a reference-capable visual model, compatible runtime, disk/VRAM budget and output artifact transfer have been verified. Do not mark the system production-ready until a real complete MP4 passes technical and human review.
-
-## New controlled reference-conditioned video test
-
-The isolated Kaggle video-test worker has been changed from the old unconditioned 256×256 text-to-video experiment to a single-clip Stable Video Diffusion XT image-to-video acceptance test.
-
-- The approved `assets/Refferance Pic.png` is bundled as `kaggle/video-test/family_reference.png` and passed as the conditioning image.
-- The worker preserves the full reference sheet (letterbox fit; no automatic character crop), creates one 25-frame silent clip, and exports a 720×1280 portrait MP4 with a blurred background fill.
-- It records reference SHA-256, GPU name/VRAM, Python/PyTorch/Diffusers versions, elapsed time, MP4 SHA-256, FFprobe metadata and failure traceback.
-- This is deliberately one isolated acceptance clip. It does not generate a 5–6-scene production batch, combine audio, or publish.
-- The portrait export is a presentation compromise because the SVD-XT checkpoint is trained around 1024×576 landscape frames. The family may appear small in the vertical frame; inspect the result before deciding whether to continue with this model.
-- The model card says clips are short (up to about 4 seconds), text prompts do not control generation, and faces/people may not render properly. It is therefore an experiment, not an approved production model.
-- The model is under the Stability AI Community License. Commercial use is free only within the license's stated annual-revenue threshold; above that, a separate commercial license is required. Review the full current terms before monetized use.
-- If Hugging Face denies model access, accept the model terms on its official page and optionally add an `HF_TOKEN` Kaggle Secret. Never put that token in GitHub source, Sheets or chat.
-
-Official references: [SVD-XT model card](https://huggingface.co/stabilityai/stable-video-diffusion-img2vid-xt), [Diffusers SVD memory guidance](https://huggingface.co/docs/diffusers/main/using-diffusers/svd), [Stability AI Community License](https://huggingface.co/stabilityai/stable-video-diffusion-img2vid-xt/blob/main/LICENSE).
-
-## Candidate model evaluation (not yet approved for production)
-
-- **LTX-Video v0.9.x is now a legacy model family.** The official repository identifies LTX-2.5 (released 11 August 2026) as the current model and says v0.9.x is no longer under active development. LTX-2.5 is a 22B-class workflow and is not a realistic default for the project's Kaggle T4 GPU budget. Official references: [LTX-Video repository and model status](https://github.com/Lightricks/LTX-Video) and [LTX-2.5 documentation](https://docs.ltx.io/models/ltx-2-5).
-- **Fallback research candidate only: LTX-Video 2B v0.9.6-distilled image-to-video.** The official repository lists an image-to-video workflow and an 8-step distilled configuration. However, the legacy model's weight license, T4 precision compatibility, VRAM peak, runtime, and output quality must be re-checked before commercial/monetized use. Do not assume the code repository's Apache-2.0 license also covers the model weights. Official reference: [LTX-Video v0.9.x model/config list](https://github.com/Lightricks/LTX-Video).
-- **Kaggle T4 compatibility remains unverified.** Before production adoption, run one short, low-resolution reference-image test, record GPU model/count, peak VRAM, elapsed time, disk use and output quality, and verify that the family identity remains recognizable. A failed or OOM test must stop without starting a daily schedule.
-- The acceptance test must use the actual `assets/Refferance Pic.png` reference, generate one short silent scene, save MP4 plus JSON report, and upload the artifact to GitHub. Human review and a separate model-weight license review are mandatory. No candidate is currently approved for monetized production.
+Do not launch a production GPU batch from the placeholder manifest. Do not enable daily scheduling or auto-publishing until one complete nasheed passes end-to-end review.
