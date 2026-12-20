@@ -1,10 +1,10 @@
-name: Kaggle text-to-video acceptance test
+name: Kaggle family-reference image-to-video acceptance test
 
 on:
   workflow_dispatch:
     inputs:
       notebook_id:
-        description: "Dedicated Kaggle video-test notebook"
+        description: "Dedicated Kaggle family-reference image-to-video notebook"
         required: false
         default: "spsbazar/islamic-kids-video-clip-test"
         type: string
@@ -84,8 +84,9 @@ jobs:
             echo
             echo "- Kernel: $NOTEBOOK_ID"
             echo "- Immediate status: $STATUS"
-            echo "- This is a single acceptance clip, not production batch generation."
-            echo "- Submission success does not prove the MP4 was generated."
+            echo "- Model: Stable Video Diffusion XT image-to-video using the approved family reference sheet."
+            echo "- This is one isolated acceptance clip, not production batch generation."
+            echo "- Output must be downloaded and visually reviewed; submission success does not prove a valid MP4 was generated."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Preserve submission status
