@@ -30,7 +30,7 @@ The intended target is two approved nasheeds per Bangladesh day, at approximatel
 
 ## Current dispatch behaviour
 
-Manual dispatch from a selected approved row sends a repository_dispatch event with the Nasheed ID, lyrics, lesson, duration, language, mood, approval state and target platforms. GitHub intake currently validates and archives that request. It is not a completed audio/video job. The sheet status therefore means **Queued / GitHub intake accepted**, not Completed.
+Manual dispatch from a selected approved row sends a repository_dispatch event with the Nasheed ID, lyrics, lesson, duration, language, mood, approval state and target platforms. GitHub intake currently validates and archives that request. It is not a completed audio/video job. The sheet status is **Intake Accepted**. This only confirms GitHub received and archived the request; it does not mean media generation has been queued or completed. The GitHub Run ID cell remains blank until a future workflow callback can supply a real run ID.
 
 ## Security
 
