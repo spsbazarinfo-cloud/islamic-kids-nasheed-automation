@@ -2,18 +2,32 @@
 
 A staged automation project for original Bengali Islamic children's nasheeds and vertical story videos.
 
-## Current verified state (13 December 2026)
+## Current verified state (20 December 2026)
 
 - GitHub repository and source files are present.
-- GitHub Actions syntax/source validation passed on the previous revision.
-- Kaggle API status check succeeded and reported the existing notebook as `CANCEL_ACKNOWLEDGED`.
+- The approved family reference sheet is stored at `assets/Refferance Pic.png`; the asset README documents its use.
 - The current generation workflow is manual-only, validates credentials and refuses duplicate active sessions.
-- A CPU-only HeartMuLa diagnostic workflow is manual-only.
 - The legacy generic Kaggle GPU workflow is disabled to prevent bypassing the guarded generation path.
-- The previous HeartMuLa submission remained QUEUED for about 90 minutes and did not execute the worker. It produced no audio.
-- No HeartMuLa Bengali acceptance audio has yet been generated or human-reviewed.
+- No complete end-to-end Bengali nasheed MP4 has yet been generated and human-reviewed.
+- The separate text-to-video acceptance test is only a model experiment; it is not the production video pipeline.
 
-**Important:** GitHub workflow validation is not proof of Kaggle execution. HeartMuLa Bengali pronunciation, T4 inference, vocal-only output and audio quality remain unverified. The complete video pipeline is not yet production-ready.
+**Important:** GitHub workflow validation is not proof of Kaggle execution. HeartMuLa Bengali pronunciation, vocal quality, visual character consistency and final MP4 rendering remain unverified. The complete video pipeline is not yet production-ready.
+
+## Fixed Short duration policy
+
+- Minimum: **30 seconds**.
+- Standard target: **40–45 seconds** (default target **42 seconds**).
+- Maximum: **50 seconds**.
+- Final MP4 outside 30–50 seconds must fail the duration acceptance check; do not silently trim a lyric or pad a video.
+- Build the edit around the complete nasheed phrase and natural musical ending. Approximately five scenes of around eight seconds each is a planning guide, not a rigid rule.
+- Keep vertical 9:16, 30 fps. Use a fast, clear opening and a gentle visual/musical resolution.
+- These are the project's production settings, not a claim that one duration is universally best. Review retention and completion analytics after publishing and adjust only with evidence.
+
+## Why 40–45 seconds?
+
+YouTube currently permits square/vertical Shorts up to three minutes, but that is a platform maximum, not a recommended target. YouTube advises creators to focus on quality and learn from audience response rather than follow a fixed duration formula. Shorts over one minute with an active third-party Content ID claim can be blocked globally, which makes a sub-minute target prudent for music-led content. See [YouTube's three-minute Shorts policy](https://support.google.com/youtube/answer/15424877?hl=en) and [YouTube Shorts for Artists tips](https://services.google.com/fh/files/misc/shorts-for-artists.pdf).
+
+For this project's requested 30–50 second range, 40–45 seconds gives enough room for a musical hook, one clear lesson, several visual beats and a satisfying ending without requiring filler. This is a testable starting hypothesis, not a guaranteed algorithm advantage. Compare the first 10–15 published Shorts using engaged views, stayed-to-watch, average view duration and audience-retention drop-offs.
 
 ## Controlled first acceptance run
 
@@ -28,10 +42,9 @@ The first worker run needs at least 34 GiB free in `/tmp`, two visible CUDA GPUs
 
 ## Creative direction
 
-- Vertical 9:16; 30–60 seconds per final short.
 - Bengali by default; original lyrics and child-friendly Islamic/family lessons.
 - Audio target: gentle, warm, clear vocal nasheed; a cappella/no-instruments is a requested style, not a guaranteed model control.
-- Visual target: cinematic realistic 3D South Asian Muslim family storytelling, consistent characters, warm light and mobile-safe framing.
+- Visual target: cinematic realistic 3D South Asian Muslim family storytelling, using `assets/Refferance Pic.png` as the approved visual anchor, warm light and mobile-safe framing.
 - No imitation of existing nasheeds, melodies, singers or voice identities.
 
 ## Automation status
@@ -48,7 +61,7 @@ The first worker run needs at least 34 GiB free in `/tmp`, two visible CUDA GPUs
 | Video rendering and final MP4 | Not connected |
 | End-to-end automatic production | Not ready |
 
-Google Sheets intake currently does **not** launch audio/video generation. Do not mark a job Completed until its final audio and MP4 exist and pass human review.
+Google Sheets intake currently does **not** launch audio/video generation. Do not mark a job Completed until its final audio and MP4 exist, the duration is 30–50 seconds, and it passes human review.
 
 ## Main workflows
 
