@@ -77,12 +77,18 @@ try:
   still=SRC/f"scene-{i:02d}.png"; result.images[0].convert("RGB").save(still)
   with Image.open(still) as check:
    if check.size!=(1024,576): raise RuntimeError(f"Generated still {i} has wrong dimensions.")
+  if still.stat().st_size<50000: raise RuntimeError(f"Generated still {i} is unexpectedly small.")
   report["scenes"].append({"file":still.name,"lyric_anchor":item["lyric_anchor"],
        "action":item["action"],"still_sha256":hashlib.sha256(still.read_bytes()).hexdigest(),
        "still_bytes":still.stat().st_size,"still_status":"generated_pending_human_visual_review"})
   save()
  del image_pipe
  if torch.cuda.is_available(): torch.cuda.empty_cache()
+ # Free the large SDXL weights before loading SVD-XT on a limited Kaggle disk.
+ cache=Path.home()/".cache/huggingface/hub"
+ for model_cache in ("models--stabilityai--stable-diffusion-xl-base-1.0","models--h94--IP-Adapter"):
+  shutil.rmtree(cache/model_cache,ignore_errors=True)
+ report["image_generation_complete"]=True; save()
  # Animate the generated stills. SVD is image-conditioned; the storyboard/still carries lyric meaning.
  video_pipe=StableVideoDiffusionPipeline.from_pretrained(VIDEO_MODEL,torch_dtype=torch.float16,
                   variant="fp16",use_safetensors=True,token=hf_token)
