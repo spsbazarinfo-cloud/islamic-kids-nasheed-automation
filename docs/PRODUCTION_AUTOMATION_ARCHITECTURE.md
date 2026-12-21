@@ -87,3 +87,8 @@ The master is the highest-quality source. Produce separate platform files rather
 - [ ] Automatic publishing succeeds on connected platforms with duplicate-post protection; per-platform failures do not repeat successful posts.
 
 Current implementation status: the Apps Script database/approval/dispatch foundation has been expanded. The current intake workflow remains validation-only, and production scene-generation, full automated render fan-out, Sheet status callback and daily triggers are not yet live. Do not treat this project as a fully automated daily publisher until every go-live check above passes.
+
+## 21 December 2026 — guarded artifact assembly added
+The new `.github/workflows/assemble-approved-nasheed.yml` workflow accepts the run IDs and artifact names from the separate HeartMuLa audio run and six-scene Kaggle run. It requires explicit audio-listening and visual-review confirmations, verifies the scene worker report and all six clips, then invokes the existing FFmpeg vertical renderer and 30–50 second MP4 validator. On technical success it uploads a 90-day output artifact and creates a versioned GitHub Release with an audit report and source-run references.
+
+This closes the previously missing manual handoff between the audio and visual production stages. It does not yet automate lyric/storyboard generation, launch both GPU stages from one queue item, update Google Sheets with final status, provide Telegram controls, or publish to social platforms. The assembly workflow has not yet been exercised with a real paired artifact set. Do not enable daily triggers or auto-publishing until that end-to-end acceptance test passes.
