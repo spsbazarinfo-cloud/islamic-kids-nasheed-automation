@@ -10,7 +10,7 @@ A staged automation project for original Bengali Islamic children's nasheeds and
 - The legacy generic Kaggle GPU workflow is disabled to prevent bypassing the guarded generation path.
 - A manual GitHub Actions FFmpeg renderer is implemented; it validates every scene clip (single silent video stream, 1–15 seconds, minimum 256×256), assembles reviewed clips with the full nasheed audio, exports 1080×1920 at 30 fps and records scene source details.
 - No complete end-to-end Bengali nasheed MP4 has yet been generated and human-reviewed.
-- The isolated Kaggle video-test worker has now been changed to a Stable Video Diffusion XT image-to-video acceptance experiment using the approved family reference sheet. The new worker has not yet been run; the old 256×256 text-to-video clip is not production evidence.
+- The production Kaggle scene worker now generates six separate lyric-led stills with SDXL + IP-Adapter using the approved family reference, then animates them with Stable Video Diffusion XT. The first full run has not yet been executed; T4 compatibility and visual quality remain unverified.
 - HeartMuLa Bengali acceptance generation has produced a valid 30-second MP3; the user listened and judged it usable, with a note that vocal clarity could improve. This is an initial acceptance sample, not a final quality guarantee.
 
 **Important:** GitHub workflow validation is not proof of Kaggle execution. HeartMuLa Bengali pronunciation, vocal quality, visual character consistency and final MP4 rendering remain unverified. The complete video pipeline is not yet production-ready.
