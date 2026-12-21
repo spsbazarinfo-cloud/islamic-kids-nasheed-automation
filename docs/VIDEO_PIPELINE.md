@@ -32,7 +32,7 @@ A 42-second Short may use around five or six visual beats, but scene count and t
 - recurring-character reference and continuity notes;
 - review/approval status.
 
-The six-scene manifest under `assets/scenes/scene-manifest.json` is a gated starter template only. It contains placeholders, not an approved production storyboard. Replace them from the approved nasheed and measured audio before creating images. A generic scene plan is not reusable as final content.
+The six-scene manifest under `assets/scenes/scene-manifest.json` is a gated starter storyboard. The Kaggle worker now creates the six still PNGs automatically from its lyric anchors/actions; manual scene-image creation and upload are no longer required. The manifest and audio must still be approved before GPU generation. A generic scene plan is not reusable as final content.
 
 ## Visual identity and clip rules
 
@@ -60,8 +60,8 @@ The scene clips together must cover the entire audio duration. The renderer must
 - HeartMuLa Bengali acceptance audio: a valid 30-second MP3 was generated and listened to; user feedback was usable, with vocal clarity still improvable. This is not proof that every new lyric will sing accurately.
 - Lyrics database and approval foundation: implemented in Google Sheets; automatic lyric writing/similarity review is not fully connected.
 - FFmpeg render/mux and final MP4 technical validator: implemented; first full production nasheed MP4 has not yet been human-reviewed.
-- SVD-XT still-to-video batch worker: experimental and gated; it does not understand lyrics or generate storyboards.
-- Scene still generation, lyric/audio-timed storyboard automation and end-to-end artifact handoff: not yet production-connected.
+- Automated scene worker: generates six separate lyric-led stills with SDXL + IP-Adapter from the approved family reference, then animates them with SVD-XT. First full Kaggle run, T4 compatibility, model access and visual quality remain unverified.
+- Scene still generation and SVD-XT animation are now connected in one gated Kaggle worker. Lyric/audio timestamp alignment, MP3 handoff into final render, and end-to-end orchestration still need completion/testing.
 - Daily two-per-day scheduler, Telegram bot and auto-publishing: intentionally disabled until the complete pipeline passes acceptance.
 
 Do not launch a production GPU batch from the placeholder manifest. Do not enable daily scheduling or auto-publishing until one complete nasheed passes end-to-end review.
