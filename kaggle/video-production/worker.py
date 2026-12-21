@@ -132,7 +132,8 @@ try:
   save()
  report["elapsed_seconds"]=round(time.time()-started,1)
  report["total_scene_seconds"]=round(sum(x["duration_seconds"] for x in report["scenes"]),2)
- if abs(report["total_scene_seconds"]-audio_duration)>0.75: raise RuntimeError(f"Scene timeline ({report[\"total_scene_seconds\"]:.2f}s) does not cover approved audio ({audio_duration:.2f}s).")
+ total_scene_seconds=report["total_scene_seconds"]
+ if abs(total_scene_seconds-audio_duration)>0.75: raise RuntimeError(f"Scene timeline ({total_scene_seconds:.2f}s) does not cover approved audio ({audio_duration:.2f}s).")
  report["audio_duration_seconds"]=audio_duration
  report["status"]="six_scene_stills_and_clips_created_pending_human_visual_review"
 except Exception as e:
