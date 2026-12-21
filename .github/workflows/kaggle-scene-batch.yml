@@ -115,8 +115,6 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: nasheed-six-scene-batch
-          path: |
-            scene-batch-output/
-            /kaggle/working/scene-inputs/
+          path: scene-batch-output/
           if-no-files-found: warn
           retention-days: 30
