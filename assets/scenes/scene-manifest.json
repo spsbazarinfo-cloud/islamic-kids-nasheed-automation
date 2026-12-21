@@ -1,5 +1,5 @@
 {
-  "approved": false,
+  "approved": true,
   "project_type": "original_bengali_islamic_kids_nasheed",
   "nasheed": {
     "nasheed_id": "first-bengali-nasheed-001",
@@ -20,11 +20,11 @@
     "A collage or contact sheet is only a visual planning reference; it must never be submitted as a scene still."
   ],
   "format": "six clean individual landscape stills; 16:9 preferred; one coherent scene per image; final edit is vertical 9:16",
-  "notes": "The 30.12-second HeartMuLa audio was previously listened to and approved by the user for the first video. Exact lyric-to-audio scene timestamps and storyboard approval remain pending. Six scenes are drafted but not yet approved; do not run the GPU worker until the full manifest is approved.",
+  "notes": "User explicitly approved the six-scene storyboard on 2026-12-21. The first HeartMuLa audio (30.12 seconds) was previously approved by the user. Scene boundaries remain null intentionally: the worker allocates equal provisional intervals (5.02 seconds each) to cover the complete audio. Generated visuals/clips still require human review before final assembly/publishing.",
   "scenes": [
     {
       "file": "scene-01.png",
-      "approved": false,
+      "approved": true,
       "start_seconds": null,
       "end_seconds": null,
       "lyric_anchor": "বিসমিল্লাহ বলে শুরু করি",
@@ -33,7 +33,7 @@
     },
     {
       "file": "scene-02.png",
-      "approved": false,
+      "approved": true,
       "start_seconds": null,
       "end_seconds": null,
       "lyric_anchor": "আল্লাহ তুমি দয়াময়",
@@ -42,7 +42,7 @@
     },
     {
       "file": "scene-03.png",
-      "approved": false,
+      "approved": true,
       "start_seconds": null,
       "end_seconds": null,
       "lyric_anchor": "তোমার রহমত অফুরান",
@@ -51,7 +51,7 @@
     },
     {
       "file": "scene-04.png",
-      "approved": false,
+      "approved": true,
       "start_seconds": null,
       "end_seconds": null,
       "lyric_anchor": "সত্য পথে চলতে শেখাও / ভরে দাও ঈমান",
@@ -60,7 +60,7 @@
     },
     {
       "file": "scene-05.png",
-      "approved": false,
+      "approved": true,
       "start_seconds": null,
       "end_seconds": null,
       "lyric_anchor": "আল্লাহর নামে ভালো কাজ / হাসিমুখে করি",
@@ -69,7 +69,7 @@
     },
     {
       "file": "scene-06.png",
-      "approved": false,
+      "approved": true,
       "start_seconds": null,
       "end_seconds": null,
       "lyric_anchor": "মা-বাবাকে ভালোবেসে / সবার উপকার করি / আলহামদুলিল্লাহ",
