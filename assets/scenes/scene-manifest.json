@@ -9,7 +9,7 @@
     "lyrics_sha256": "8208044aafffa8a2554af5f120dd6d56aff7e8460445f5b3fce803dc034898e4",
     "audio_file": "audio.mp3",
     "audio_duration_seconds": 30.12,
-    "audio_approved": false
+    "audio_approved": true
   },
   "planning_rules": [
     "Every scene must illustrate a specific meaning, action, or emotional beat from the approved lyrics.",
@@ -20,7 +20,7 @@
     "A collage or contact sheet is only a visual planning reference; it must never be submitted as a scene still."
   ],
   "format": "six clean individual landscape stills; 16:9 preferred; one coherent scene per image; final edit is vertical 9:16",
-  "notes": "First-nasheed metadata and lyrics are now populated. Audio duration is verified as 30.12 seconds, but audio listening approval and exact lyric-to-audio timestamps are still pending. Six separate scene stills must be generated and reviewed; do not run the Kaggle scene worker until every still and timing is approved.",
+  "notes": "The 30.12-second HeartMuLa audio was previously listened to and approved by the user for the first video. Exact lyric-to-audio scene timestamps and storyboard approval remain pending. Six scenes are drafted but not yet approved; do not run the GPU worker until the full manifest is approved.",
   "scenes": [
     {
       "file": "scene-01.png",
