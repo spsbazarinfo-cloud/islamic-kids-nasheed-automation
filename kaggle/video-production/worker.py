@@ -1,70 +1,122 @@
-"""Gated six-scene SVD-XT batch worker. Requires six clean, individually approved stills."""
+"""Automated six-scene worker: generate lyric-led stills, then animate them.
+
+Requires an approved scene manifest and the approved family reference image.
+Creates still PNGs, silent MP4 scene clips, and a machine-readable report.
+"""
 import os,json,time,hashlib,shutil,subprocess,traceback,urllib.request
 from pathlib import Path
 from datetime import datetime,timezone
+from urllib.parse import quote
 from PIL import Image
 REPO="spsbazarinfo-cloud/islamic-kids-nasheed-automation"
 REV=os.environ.get("SOURCE_REV","main")
 BASE=f"https://raw.githubusercontent.com/{REPO}/{REV}/"
 WORK=Path("/kaggle/working"); SRC=WORK/"scene-inputs"; OUT=WORK/"scene-output"
-REPORT=OUT/"scene_generation_report.json"; MODEL="stabilityai/stable-video-diffusion-img2vid-xt"
+REPORT=OUT/"scene_generation_report.json"; IMAGE_MODEL="stabilityai/stable-diffusion-xl-base-1.0"
+VIDEO_MODEL="stabilityai/stable-video-diffusion-img2vid-xt"
 def run(a,timeout=900): return subprocess.run(a,check=True,text=True,capture_output=True,timeout=timeout)
-def fetch(url,path):
- r=urllib.request.urlopen(urllib.request.Request(url,headers={"User-Agent":"SPS-Nasheed-Worker/1.0"}),timeout=60)
+def fetch(url,path,min_bytes=20000):
+ r=urllib.request.urlopen(urllib.request.Request(url,headers={"User-Agent":"SPS-Nasheed-Worker/2.0"}),timeout=90)
  b=r.read()
- if len(b)<20000: raise RuntimeError(f"Asset too small: {url}")
+ if len(b)<min_bytes: raise RuntimeError(f"Asset too small: {url}")
  path.write_bytes(b); return hashlib.sha256(b).hexdigest()
-report={"status":"preflight","model":MODEL,"source_revision":REV,"started_utc":datetime.now(timezone.utc).isoformat(),"scenes":[],"generation_started":False}
+report={"status":"preflight","image_model":IMAGE_MODEL,"video_model":VIDEO_MODEL,"source_revision":REV,
+        "started_utc":datetime.now(timezone.utc).isoformat(),"scenes":[],"image_generation_started":False,
+        "video_generation_started":False}
 def save(): OUT.mkdir(parents=True,exist_ok=True); REPORT.write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
 try:
  SRC.mkdir(parents=True,exist_ok=True); OUT.mkdir(parents=True,exist_ok=True)
  mp=SRC/"scene-manifest.json"; report["manifest_sha256"]=fetch(BASE+"assets/scenes/scene-manifest.json",mp)
  manifest=json.loads(mp.read_text(encoding="utf-8")); scenes=manifest.get("scenes",[])
  if manifest.get("approved") is not True or len(scenes)!=6: raise RuntimeError("Need an approved manifest with exactly six scenes.")
- prepared=[]
+ if manifest.get("nasheed",{}).get("audio_approved") is not True: raise RuntimeError("Audio has not been approved; refusing GPU generation.")
  for i,item in enumerate(scenes,1):
-  name=f"scene-{i:02d}.png"
-  if item.get("file")!=name or item.get("approved") is not True or not str(item.get("action","")).strip(): raise RuntimeError(f"{name}: missing individual approval/action.")
-  p=SRC/name; digest=fetch(BASE+"assets/scenes/"+name,p)
-  with Image.open(p) as im:
-   im.verify()
-  with Image.open(p) as im:
-   if im.width<768 or im.height<432 or not 1.6<=im.width/im.height<=2.0: raise RuntimeError(f"{name}: use a clean landscape still, minimum 768x432.")
-   im=im.convert("RGB"); im.thumbnail((1024,576),Image.Resampling.LANCZOS)
-   canvas=Image.new("RGB",(1024,576),(18,18,18)); canvas.paste(im,((1024-im.width)//2,(576-im.height)//2))
-   clean=SRC/f"prepared-{i:02d}.png"; canvas.save(clean)
-  prepared.append((i,clean)); report["scenes"].append({"file":name,"action":item["action"],"sha256":digest,"approved":True})
- report["status"]="references_validated"; save()
+  if item.get("file")!=f"scene-{i:02d}.png" or not str(item.get("action","")).strip() or not str(item.get("lyric_anchor","")).strip():
+   raise RuntimeError(f"Scene {i}: lyric anchor/action missing.")
+ ref=SRC/"family-reference.png"
+ report["reference_sha256"]=fetch(BASE+"assets/Refferance%20Pic.png",ref,100000)
+ with Image.open(ref) as im: im.verify()
+ with Image.open(ref) as im: reference=im.convert("RGB")
+ report["reference"]={"file":"assets/Refferance Pic.png","width":reference.width,"height":reference.height}
  import torch
  if not torch.cuda.is_available(): raise RuntimeError("No CUDA GPU.")
- if shutil.disk_usage(WORK).free<8*1024**3: raise RuntimeError("Less than 8 GiB free disk.")
- report["gpu"]={"name":torch.cuda.get_device_name(0),"count":torch.cuda.device_count(),"vram_gib":round(torch.cuda.get_device_properties(0).total_memory/1024**3,2)}
- run(["python","-m","pip","install","--no-cache-dir","diffusers==0.36.0","transformers==4.57.3","tokenizers==0.22.1","accelerate==1.12.0","safetensors>=0.4.4","imageio[ffmpeg]"],1800)
- from diffusers import StableVideoDiffusionPipeline
- from diffusers.utils import export_to_video
+ if shutil.disk_usage(WORK).free<12*1024**3: raise RuntimeError("Less than 12 GiB free disk.")
+ report["gpu"]={"name":torch.cuda.get_device_name(0),"count":torch.cuda.device_count(),
+                "vram_gib":round(torch.cuda.get_device_properties(0).total_memory/1024**3,2)}
+ run(["python","-m","pip","install","--no-cache-dir","diffusers==0.36.0","transformers==4.57.3",
+      "tokenizers==0.22.1","accelerate==1.12.0","safetensors>=0.4.4","imageio[ffmpeg]"],1800)
  import diffusers,transformers
- pipe=StableVideoDiffusionPipeline.from_pretrained(MODEL,torch_dtype=torch.float16,variant="fp16",use_safetensors=True)
- pipe.enable_model_cpu_offload()
- if hasattr(pipe.unet,"enable_forward_chunking"): pipe.unet.enable_forward_chunking()
- vae=getattr(pipe,"vae",None)
- for m in ("enable_slicing","enable_tiling"):
-  if vae is not None and hasattr(vae,m):
-   try: getattr(vae,m)()
-   except (NotImplementedError,AttributeError): pass
+ from diffusers import StableDiffusionXLPipeline,StableVideoDiffusionPipeline
+ from diffusers.utils import export_to_video
  report["runtime"]={"torch":torch.__version__,"diffusers":diffusers.__version__,"transformers":transformers.__version__}
- report["generation_started"]=True; save(); start=time.time()
- for i,p in prepared:
-  image=Image.open(p).convert("RGB"); gen=torch.Generator(device="cpu").manual_seed(20261220+i)
-  frames=pipe(image,num_frames=25,decode_chunk_size=2,generator=gen,motion_bucket_id=110,noise_aug_strength=0.04).frames[0]
+ hf_token=os.environ.get("HF_TOKEN")
+ if not hf_token:
+  try:
+   from kaggle_secrets import UserSecretsClient
+   hf_token=UserSecretsClient().get_secret("HF_TOKEN")
+  except Exception: hf_token=None
+ # Generate each still independently, conditioned on the approved family reference.
+ report["image_generation_started"]=True; save()
+ image_pipe=StableDiffusionXLPipeline.from_pretrained(IMAGE_MODEL,torch_dtype=torch.float16,
+                 use_safetensors=True,variant="fp16",token=hf_token)
+ image_pipe.enable_model_cpu_offload()
+ image_pipe.load_ip_adapter("h94/IP-Adapter",subfolder="sdxl_models",
+                 weight_name="ip-adapter-plus_sdxl_vit-h.safetensors",token=hf_token)
+ image_pipe.set_ip_adapter_scale(0.45)
+ negative=("text, letters, captions, watermark, logo, collage, contact sheet, blurry, low quality, "
+           "deformed hands, extra fingers, duplicate people, face blending, inconsistent clothing")
+ for i,item in enumerate(scenes,1):
+  prompt=("Polished cinematic 3D animated South Asian Muslim family story, warm natural light, "
+          "modest blue and cream clothing, believable environment. One coherent scene, one clear action. "
+          f"Visual meaning: {item.get('visual_meaning','')}. Action: {item['action']}. "
+          f"Lyrical context: {item['lyric_anchor']}. Preserve the identity and visual design from the reference image. "
+          "Wide 16:9 composition, expressive natural faces, anatomically correct hands, no written text.")
+  gen=torch.Generator(device="cpu").manual_seed(20261220+i)
+  result=image_pipe(prompt=prompt,negative_prompt=negative,image=reference,width=1024,height=576,
+                    num_inference_steps=25,guidance_scale=6.0,generator=gen)
+  still=SRC/f"scene-{i:02d}.png"; result.images[0].convert("RGB").save(still)
+  with Image.open(still) as check:
+   if check.size!=(1024,576): raise RuntimeError(f"Generated still {i} has wrong dimensions.")
+  report["scenes"].append({"file":still.name,"lyric_anchor":item["lyric_anchor"],
+       "action":item["action"],"still_sha256":hashlib.sha256(still.read_bytes()).hexdigest(),
+       "still_bytes":still.stat().st_size,"still_status":"generated_pending_human_visual_review"})
+  save()
+ del image_pipe
+ if torch.cuda.is_available(): torch.cuda.empty_cache()
+ # Animate the generated stills. SVD is image-conditioned; the storyboard/still carries lyric meaning.
+ video_pipe=StableVideoDiffusionPipeline.from_pretrained(VIDEO_MODEL,torch_dtype=torch.float16,
+                  variant="fp16",use_safetensors=True,token=hf_token)
+ video_pipe.enable_model_cpu_offload()
+ if hasattr(video_pipe.unet,"enable_forward_chunking"): video_pipe.unet.enable_forward_chunking()
+ vae=getattr(video_pipe,"vae",None)
+ if vae is not None:
+  for m in ("enable_slicing","enable_tiling"):
+   if hasattr(vae,m):
+    try: getattr(vae,m)()
+    except (NotImplementedError,AttributeError): pass
+ report["video_generation_started"]=True; save(); started=time.time()
+ for i in range(1,7):
+  still=SRC/f"scene-{i:02d}.png"; image=Image.open(still).convert("RGB")
+  gen=torch.Generator(device="cpu").manual_seed(20261230+i)
+  frames=video_pipe(image,num_frames=25,decode_chunk_size=2,generator=gen,
+                    motion_bucket_id=95,noise_aug_strength=0.035).frames[0]
   if len(frames)!=25: raise RuntimeError(f"Scene {i}: expected 25 frames.")
-  raw=OUT/f"raw-{i:02d}.mp4"; dest=OUT/f"scene-{i:02d}.mp4"; export_to_video(frames,str(raw),fps=7)
-  run(["ffmpeg","-y","-i",str(raw),"-vf","setpts=2*PTS,minterpolate=fps=25:mi_mode=mci:mc_mode=obmc:me_mode=bidir","-an","-c:v","libx264","-preset","veryfast","-crf","21","-pix_fmt","yuv420p","-movflags","+faststart",str(dest)],600)
-  probe=json.loads(run(["ffprobe","-v","error","-show_entries","format=duration,size:stream=codec_type,width,height","-of","json",str(dest)]).stdout)
-  vs=[s for s in probe.get("streams",[]) if s.get("codec_type")=="video"]; dur=float(probe.get("format",{}).get("duration",0))
+  raw=OUT/f"raw-{i:02d}.mp4"; dest=OUT/f"scene-{i:02d}.mp4"
+  export_to_video(frames,str(raw),fps=7)
+  run(["ffmpeg","-y","-i",str(raw),"-vf","setpts=2*PTS,minterpolate=fps=25:mi_mode=mci:mc_mode=obmc:me_mode=bidir",
+       "-an","-c:v","libx264","-preset","veryfast","-crf","21","-pix_fmt","yuv420p",
+       "-movflags","+faststart",str(dest)],600)
+  probe=json.loads(run(["ffprobe","-v","error","-show_entries","format=duration,size:stream=codec_type,width,height",
+                        "-of","json",str(dest)]).stdout)
+  vs=[s for s in probe.get("streams",[]) if s.get("codec_type")=="video"]
+  dur=float(probe.get("format",{}).get("duration",0))
   if len(vs)!=1 or not 6.5<=dur<=7.5: raise RuntimeError(f"Scene {i} output failed validation: {probe}")
-  report["scenes"][i-1].update({"output":dest.name,"duration_seconds":round(dur,3),"bytes":dest.stat().st_size,"ffprobe":probe}); save()
- report["elapsed_seconds"]=round(time.time()-start,1); report["total_scene_seconds"]=round(sum(x["duration_seconds"] for x in report["scenes"]),2)
- report["status"]="six_scene_clips_created_pending_human_visual_review"
+  report["scenes"][i-1].update({"output":dest.name,"duration_seconds":round(dur,3),
+       "bytes":dest.stat().st_size,"ffprobe":probe,"clip_status":"created_pending_human_visual_review"})
+  save()
+ report["elapsed_seconds"]=round(time.time()-started,1)
+ report["total_scene_seconds"]=round(sum(x["duration_seconds"] for x in report["scenes"]),2)
+ report["status"]="six_scene_stills_and_clips_created_pending_human_visual_review"
 except Exception as e:
  report["status"]="failed"; report["error"]=repr(e); report["traceback"]=traceback.format_exc()
 finally:
