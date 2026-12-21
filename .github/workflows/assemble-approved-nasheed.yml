@@ -1,0 +1,176 @@
+name: Assemble approved nasheed from audio + scene batch
+
+on:
+  workflow_dispatch:
+    inputs:
+      audio_run_id:
+        description: "Successful HeartMuLa workflow run ID"
+        required: true
+        type: string
+      audio_artifact_name:
+        description: "Audio artifact name from that run"
+        required: true
+        default: "heartmula-bengali-acceptance-output"
+        type: string
+      scene_run_id:
+        description: "Successful six-scene Kaggle workflow run ID"
+        required: true
+        type: string
+      scene_artifact_name:
+        description: "Scene artifact name from that run"
+        required: true
+        default: "nasheed-six-scene-batch"
+        type: string
+      video_id:
+        description: "Unique nasheed/video ID"
+        required: true
+        type: string
+      audio_reviewed:
+        description: "Confirm the complete MP3 was listened to and approved"
+        required: true
+        type: choice
+        options: ["no", "yes"]
+        default: "no"
+      visuals_reviewed:
+        description: "Confirm all six generated clips were visually reviewed and approved"
+        required: true
+        type: choice
+        options: ["no", "yes"]
+        default: "no"
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: assemble-nasheed-${{ inputs.video_id }}
+  cancel-in-progress: false
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate inputs and explicit review approvals
+        env:
+          AUDIO_RUN_ID: ${{ inputs.audio_run_id }}
+          SCENE_RUN_ID: ${{ inputs.scene_run_id }}
+          VIDEO_ID: ${{ inputs.video_id }}
+          AUDIO_REVIEWED: ${{ inputs.audio_reviewed }}
+          VISUALS_REVIEWED: ${{ inputs.visuals_reviewed }}
+        run: |
+          set -euo pipefail
+          [[ "$AUDIO_RUN_ID" =~ ^[0-9]+$ ]]
+          [[ "$SCENE_RUN_ID" =~ ^[0-9]+$ ]]
+          [[ "$VIDEO_ID" =~ ^[A-Za-z0-9][A-Za-z0-9-]{2,63}$ ]]
+          [[ "$AUDIO_REVIEWED" == "yes" ]] || { echo "Blocked: audio listening approval is required."; exit 1; }
+          [[ "$VISUALS_REVIEWED" == "yes" ]] || { echo "Blocked: visual review approval is required."; exit 1; }
+          echo "VIDEO_ID=$VIDEO_ID" >> "$GITHUB_ENV"
+
+      - name: Download audio and scene artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUDIO_RUN_ID: ${{ inputs.audio_run_id }}
+          AUDIO_ARTIFACT: ${{ inputs.audio_artifact_name }}
+          SCENE_RUN_ID: ${{ inputs.scene_run_id }}
+          SCENE_ARTIFACT: ${{ inputs.scene_artifact_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p incoming/audio incoming/scenes
+          gh run download "$AUDIO_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$AUDIO_ARTIFACT" --dir incoming/audio
+          gh run download "$SCENE_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$SCENE_ARTIFACT" --dir incoming/scenes
+          echo "Downloaded source assets:"
+          find incoming -type f -printf '%p (%s bytes)\n'
+
+      - name: Verify source worker reports and arrange media
+        run: |
+          set -euo pipefail
+          mkdir -p render-input dist
+          AUDIO="$(find incoming/audio -type f -iname '*.mp3' -size +10k -print -quit)"
+          test -n "$AUDIO" || { echo "No complete MP3 found."; exit 1; }
+          cp "$AUDIO" render-input/audio.mp3
+          SCENE_REPORT="$(find incoming/scenes -type f -name scene_generation_report.json -print -quit)"
+          test -n "$SCENE_REPORT" || { echo "Scene worker report missing."; exit 1; }
+          python - "$SCENE_REPORT" <<'PY'
+          import json,sys
+          d=json.load(open(sys.argv[1],encoding="utf-8"))
+          if d.get("status") != "six_scene_stills_and_clips_created_pending_human_visual_review":
+              raise SystemExit("Scene worker did not report six completed clips.")
+          scenes=d.get("scenes",[])
+          if len(scenes)!=6 or any(x.get("clip_status")!="created_pending_human_visual_review" for x in scenes):
+              raise SystemExit("Scene report does not contain six valid generated clips.")
+          print("Scene report confirms six generated clips; human approval is separately attested.")
+          PY
+          for i in 1 2 3 4 5 6; do
+            SOURCE="$(find incoming/scenes -type f -name "scene-$(printf '%02d' "$i").mp4" -size +10k -print -quit)"
+            test -n "$SOURCE" || { echo "Missing scene-$i clip."; exit 1; }
+            cp "$SOURCE" "render-input/scene-$(printf '%02d' "$i").mp4"
+          done
+          echo "Audio and all six scene clips are present."
+
+      - name: Install FFmpeg and render complete 9:16 Short
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          python scripts/render_nasheed_short.py --input-dir render-input --output "dist/${VIDEO_ID}.mp4"
+          python scripts/validate_rendered_short.py "dist/${VIDEO_ID}.mp4"
+
+      - name: Create audit report
+        env:
+          AUDIO_RUN_ID: ${{ inputs.audio_run_id }}
+          SCENE_RUN_ID: ${{ inputs.scene_run_id }}
+          AUDIO_ARTIFACT: ${{ inputs.audio_artifact_name }}
+          SCENE_ARTIFACT: ${{ inputs.scene_artifact_name }}
+          VIDEO_ID: ${{ inputs.video_id }}
+        run: |
+          python - <<'PY'
+          import json,os,subprocess,hashlib
+          p=f"dist/{os.environ['VIDEO_ID']}.mp4"
+          probe=json.loads(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration,size:stream=codec_type,width,height","-of","json",p]))
+          with open("dist/review-report.json","w",encoding="utf-8") as f:
+              json.dump({
+                "video_id":os.environ["VIDEO_ID"],
+                "status":"technical_validation_passed_pending_final_human_review",
+                "audio_reviewed":True,"visuals_reviewed":True,
+                "source_audio_run_id":os.environ["AUDIO_RUN_ID"],
+                "source_audio_artifact":os.environ["AUDIO_ARTIFACT"],
+                "source_scene_run_id":os.environ["SCENE_RUN_ID"],
+                "source_scene_artifact":os.environ["SCENE_ARTIFACT"],
+                "probe":probe,
+                "sha256":hashlib.sha256(open(p,"rb").read()).hexdigest()
+              },f,ensure_ascii=False,indent=2)
+          PY
+
+      - name: Upload final MP4 and audit report
+        uses: actions/upload-artifact@v6
+        with:
+          name: completed-nasheed-${{ inputs.video_id }}
+          path: |
+            dist/${{ inputs.video_id }}.mp4
+            dist/review-report.json
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Create immutable versioned GitHub Release backup
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "nasheed-${VIDEO_ID}" "dist/${VIDEO_ID}.mp4" "dist/review-report.json" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Islamic Kids Nasheed — ${VIDEO_ID}" \
+            --notes "Audio and six scenes were explicitly marked reviewed at workflow dispatch. MP4 passed technical validation. Final content review is still required before publishing."
+
+      - name: Publish handoff summary
+        if: always()
+        run: |
+          {
+            echo "## Nasheed assembly result"
+            echo "- Video ID: ${VIDEO_ID}"
+            echo "- Source MP3 and six scene clips were combined only after explicit review confirmations."
+            echo "- Daily scheduling and social publishing remain disabled."
+            echo "- GitHub Release backup is created only after technical validation passes."
+          } >> "$GITHUB_STEP_SUMMARY"
