@@ -72,7 +72,7 @@ try:
           f"Lyrical context: {item['lyric_anchor']}. Preserve the identity and visual design from the reference image. "
           "Wide 16:9 composition, expressive natural faces, anatomically correct hands, no written text.")
   gen=torch.Generator(device="cpu").manual_seed(20261220+i)
-  result=image_pipe(prompt=prompt,negative_prompt=negative,image=reference,width=1024,height=576,
+  result=image_pipe(prompt=prompt,negative_prompt=negative,ip_adapter_image=reference,width=1024,height=576,
                     num_inference_steps=25,guidance_scale=6.0,generator=gen)
   still=SRC/f"scene-{i:02d}.png"; result.images[0].convert("RGB").save(still)
   with Image.open(still) as check:
