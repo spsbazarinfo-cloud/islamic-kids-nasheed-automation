@@ -30,6 +30,8 @@ try:
  manifest=json.loads(mp.read_text(encoding="utf-8")); scenes=manifest.get("scenes",[])
  if manifest.get("approved") is not True or len(scenes)!=6: raise RuntimeError("Need an approved manifest with exactly six scenes.")
  if manifest.get("nasheed",{}).get("audio_approved") is not True: raise RuntimeError("Audio has not been approved; refusing GPU generation.")
+ audio_duration=float(manifest.get("nasheed",{}).get("audio_duration_seconds",0))
+ if not 30.0 <= audio_duration <= 50.0: raise RuntimeError(f"Approved audio duration must be 30–50 seconds; got {audio_duration:.2f}s.")
  for i,item in enumerate(scenes,1):
   if item.get("file")!=f"scene-{i:02d}.png" or not str(item.get("action","")).strip() or not str(item.get("lyric_anchor","")).strip():
    raise RuntimeError(f"Scene {i}: lyric anchor/action missing.")
@@ -109,19 +111,29 @@ try:
   if len(frames)!=25: raise RuntimeError(f"Scene {i}: expected 25 frames.")
   raw=OUT/f"raw-{i:02d}.mp4"; dest=OUT/f"scene-{i:02d}.mp4"
   export_to_video(frames,str(raw),fps=7)
-  run(["ffmpeg","-y","-i",str(raw),"-vf","setpts=2*PTS,minterpolate=fps=25:mi_mode=mci:mc_mode=obmc:me_mode=bidir",
+  # Fit every shot to its assigned audio interval rather than forcing six fixed 7-second shots.
+  if item.get("start_seconds") is not None and item.get("end_seconds") is not None:
+   target_duration=float(item["end_seconds"])-float(item["start_seconds"])
+  else:
+   target_duration=audio_duration/len(scenes)
+  if not 1.0 <= target_duration <= 15.0: raise RuntimeError(f"Scene {i}: invalid target duration {target_duration:.2f}s.")
+  pts_factor=target_duration/(25/7)
+  vf=f"setpts={pts_factor:.8f}*PTS,minterpolate=fps=25:mi_mode=mci:mc_mode=obmc:me_mode=bidir"
+  run(["ffmpeg","-y","-i",str(raw),"-vf",vf,
        "-an","-c:v","libx264","-preset","veryfast","-crf","21","-pix_fmt","yuv420p",
        "-movflags","+faststart",str(dest)],600)
   probe=json.loads(run(["ffprobe","-v","error","-show_entries","format=duration,size:stream=codec_type,width,height",
                         "-of","json",str(dest)]).stdout)
   vs=[s for s in probe.get("streams",[]) if s.get("codec_type")=="video"]
   dur=float(probe.get("format",{}).get("duration",0))
-  if len(vs)!=1 or not 6.5<=dur<=7.5: raise RuntimeError(f"Scene {i} output failed validation: {probe}")
-  report["scenes"][i-1].update({"output":dest.name,"duration_seconds":round(dur,3),
+  if len(vs)!=1 or abs(dur-target_duration)>0.20: raise RuntimeError(f"Scene {i} output duration differs from assigned audio interval ({target_duration:.2f}s): {probe}")
+  report["scenes"][i-1].update({"output":dest.name,"target_duration_seconds":round(target_duration,3),"duration_seconds":round(dur,3),
        "bytes":dest.stat().st_size,"ffprobe":probe,"clip_status":"created_pending_human_visual_review"})
   save()
  report["elapsed_seconds"]=round(time.time()-started,1)
  report["total_scene_seconds"]=round(sum(x["duration_seconds"] for x in report["scenes"]),2)
+ if abs(report["total_scene_seconds"]-audio_duration)>0.75: raise RuntimeError(f"Scene timeline ({report[\"total_scene_seconds\"]:.2f}s) does not cover approved audio ({audio_duration:.2f}s).")
+ report["audio_duration_seconds"]=audio_duration
  report["status"]="six_scene_stills_and_clips_created_pending_human_visual_review"
 except Exception as e:
  report["status"]="failed"; report["error"]=repr(e); report["traceback"]=traceback.format_exc()
