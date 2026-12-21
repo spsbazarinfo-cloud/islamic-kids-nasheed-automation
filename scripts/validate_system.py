@@ -26,6 +26,7 @@ def main():
     legacy = load_workflow("kaggle-worker.yml")
     load_workflow("sheet-job-intake.yml")
     render_workflow = load_workflow("render-approved-short.yml")
+    assemble_workflow = load_workflow("assemble-approved-nasheed.yml")
     video_workflow = load_workflow("kaggle-video-clip-test.yml")
 
     # No workflow that can submit a Kaggle kernel may start from a normal push.
@@ -123,6 +124,19 @@ def main():
     require("not yet" in readme_text.lower() and "not ready" in readme_text.lower(),
             "README must disclose the unverified / incomplete production state")
 
+    assemble_triggers = assemble_workflow.get("on", {})
+    require(isinstance(assemble_triggers, dict) and "workflow_dispatch" in assemble_triggers,
+            "End-to-end assembly must remain manually launched")
+    require("push" not in assemble_triggers and "pull_request" not in assemble_triggers,
+            "Assembly must not auto-run on repository changes")
+    assemble_text = (WORKFLOWS / "assemble-approved-nasheed.yml").read_text(encoding="utf-8")
+    for needle in ("audio_run_id", "scene_run_id", "audio_reviewed", "visuals_reviewed",
+                   'AUDIO_REVIEWED" == "yes"', 'VISUALS_REVIEWED" == "yes"',
+                   "scene_generation_report.json", "render_nasheed_short.py",
+                   "validate_rendered_short.py", "gh release create",
+                   "technical_validation_passed_pending_final_human_review"):
+        require(needle in assemble_text, f"End-to-end assembly approval/validation requirement missing: {needle}")
+
     render_triggers = render_workflow.get("on", {})
     require(isinstance(render_triggers, dict) and "workflow_dispatch" in render_triggers,
             "Render workflow must be manually launched")
@@ -147,6 +161,7 @@ def main():
     print("Sheets intake range and FFprobe rendered-video acceptance gate are present.")
     print("Approved family reference image is configured.")
     print("Manual FFmpeg renderer, MP4 validator and GitHub Release backup workflow are present.")
+    print("Guarded assembly workflow joins separate audio/scene artifacts and requires explicit audio + visual review attestations.")
     print("Video acceptance waits for Kaggle, downloads MP4/report, validates with FFprobe, and preserves diagnostics.")
     print("Renderer requires both nasheed audio and reviewed scene MP4 clips; it never fabricates missing scenes.")
     print("End-to-end media pipeline remains gated pending real scene assets and human output review.")
