@@ -104,6 +104,7 @@ try:
     except (NotImplementedError,AttributeError): pass
  report["video_generation_started"]=True; save(); started=time.time()
  for i in range(1,7):
+  item=scenes[i-1]
   still=SRC/f"scene-{i:02d}.png"; image=Image.open(still).convert("RGB")
   gen=torch.Generator(device="cpu").manual_seed(20261230+i)
   frames=video_pipe(image,num_frames=25,decode_chunk_size=2,generator=gen,
