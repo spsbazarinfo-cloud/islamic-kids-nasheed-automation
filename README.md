@@ -105,3 +105,14 @@ A separate six-scene SVD-XT batch worker and manual GitHub Actions workflow have
 
 Next acceptance sequence: add and review the six clean stills → approve the manifest → manually run the six-scene workflow → review all six clips → combine approved clips with the complete HeartMuLa audio using the existing renderer → human-review the final MP4. Daily scheduling, Telegram actions and platform publishing remain disabled.
 
+
+
+## End-to-end assembly handoff (21 December 2026)
+
+A new guarded workflow, `.github/workflows/assemble-approved-nasheed.yml`, connects the two independent production artifacts:
+- HeartMuLa MP3 artifact from a successful audio generation run;
+- six silent scene MP4s plus `scene_generation_report.json` from a successful six-scene Kaggle run.
+
+The workflow requires the source run IDs and explicit `audio_reviewed=yes` and `visuals_reviewed=yes` confirmations. It rejects missing source files/reports, requires all six scene clips, renders the vertical 1080×1920 MP4 with the existing FFmpeg renderer, runs the 30–50 second MP4 acceptance validator, uploads a 90-day artifact and creates a versioned GitHub Release containing the MP4 and an audit report. The report records source run/artifact IDs and MP4 checksum.
+
+This is an orchestration handoff, not proof of a completed production video. It has not yet been exercised with real paired audio/scene artifacts. The current first-nasheed manifest still has `approved:false` and `audio_approved:false`, so the scene worker remains blocked until those content approvals are deliberately updated. Daily triggers, Telegram controls and social publishing remain disabled.
